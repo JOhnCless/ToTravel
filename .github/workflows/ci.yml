@@ -1,0 +1,60 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - master
+      - main
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: 格式、Lint、类型、测试与构建
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgis/postgis:16-3.5
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: totravel_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d totravel_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/totravel_test
+      TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/totravel_test
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+      - name: 配置 Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: 安装锁定依赖
+        run: npm ci
+      - name: 格式检查
+        run: npm run format:check
+      - name: 静态检查
+        run: npm run lint
+      - name: 类型检查
+        run: npm run typecheck
+      - name: 在干净数据库执行全部迁移
+        run: npm run db:migrate --workspace @totravel/server
+      - name: 单元、数据库集成与权限回归测试
+        run: npm test
+      - name: 前后端构建
+        run: npm run build

@@ -1,0 +1,43 @@
+<view class="page">
+  <view class="page-header">
+    <view class="eyebrow">MY SPACE</view>
+    <view class="page-title">我的</view>
+  </view>
+
+  <view class="profile-card">
+    <view class="avatar">{{avatarText}}</view>
+    <view class="profile-copy">
+      <view class="profile-name">{{nickname}}</view>
+      <view class="profile-status">{{loggedIn ? '已连接 ToTravel 账户' : '登录后同步本人资料与旅行数据'}}</view>
+    </view>
+    <view class="tag">{{loggedIn ? '已登录' : '未登录'}}</view>
+  </view>
+
+  <view wx:if="{{errorMessage}}" class="error-card" role="alert">{{errorMessage}}</view>
+
+  <button
+    wx:if="{{!loggedIn}}"
+    class="primary-button auth-button"
+    bindtap="handleLogin"
+    disabled="{{loading}}"
+  >{{loading ? '正在连接…' : '微信登录'}}</button>
+  <button
+    wx:else
+    class="secondary-button auth-button"
+    bindtap="handleLogout"
+    disabled="{{loading}}"
+  >{{loading ? '正在同步…' : '退出登录'}}</button>
+
+  <view class="section-title">账号与数据</view>
+  <view class="settings-list">
+    <view class="setting-row" wx:for="{{features}}" wx:key="title">
+      <view class="setting-title">{{item.title}}</view>
+      <view class="setting-description">{{item.description}}</view>
+    </view>
+  </view>
+
+  <view class="privacy-card">
+    <view class="privacy-title">私密，由你掌握</view>
+    <view class="privacy-copy">登录令牌仅保存于当前微信客户端，本机不保存 openid 或 session_key；退出或刷新失败会清除本机会话。旅行内容仅成员可见，回收站保留 30 天。</view>
+  </view>
+</view>

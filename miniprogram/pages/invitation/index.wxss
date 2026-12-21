@@ -1,0 +1,32 @@
+.invitation-page {
+  padding-top: 96rpx;
+}
+.invitation-card {
+  padding: 44rpx 34rpx;
+  text-align: center;
+}
+.invitation-symbol {
+  color: #0f766e;
+  font-size: 72rpx;
+}
+.invitation-title {
+  color: #172524;
+  font-size: 34rpx;
+  font-weight: 700;
+}
+.invitation-copy {
+  margin-top: 18rpx;
+  color: #66706f;
+  font-size: 25rpx;
+}
+.apply-button {
+  margin-top: 32rpx;
+}
+.invitation-error {
+  margin-top: 24rpx;
+  padding: 18rpx;
+  border-radius: 16rpx;
+  color: #8a4b20;
+  background: #fff8ed;
+  font-size: 24rpx;
+}

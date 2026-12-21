@@ -1,0 +1,135 @@
+.map-page {
+  position: relative;
+  height: 55vh;
+  min-height: 620rpx;
+  background: #dfeeea;
+}
+.travel-map {
+  width: 100%;
+  height: 100%;
+}
+.map-badge {
+  position: absolute;
+  left: 28rpx;
+  top: 28rpx;
+  padding: 12rpx 20rpx;
+  border-radius: 999rpx;
+  color: #35534d;
+  background: rgba(255, 255, 255, 0.94);
+  font-size: 22rpx;
+  box-shadow: 0 4rpx 14rpx rgba(31, 57, 54, 0.1);
+}
+.map-panel {
+  min-height: 45vh;
+  margin-top: -28rpx;
+  padding: 34rpx 32rpx calc(40rpx + env(safe-area-inset-bottom));
+  border-radius: 28rpx 28rpx 0 0;
+  background: #f7f5f0;
+  position: relative;
+}
+.map-title {
+  color: #172524;
+  font-size: 38rpx;
+  font-weight: 700;
+}
+.map-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24rpx;
+  margin-top: 20rpx;
+}
+.legend-item {
+  display: flex;
+  align-items: center;
+  color: #66706f;
+  font-size: 22rpx;
+}
+.legend-dot {
+  width: 16rpx;
+  height: 16rpx;
+  margin-right: 8rpx;
+  border-radius: 50%;
+}
+.itinerary {
+  background: #0f766e;
+}
+.checkin {
+  background: #d97706;
+}
+.legend-line {
+  width: 30rpx;
+  margin-right: 8rpx;
+  border-top: 4rpx dashed #d97706;
+}
+.selected-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 28rpx;
+  padding: 28rpx 30rpx;
+  border: 1rpx solid #e7e3dc;
+  border-radius: 22rpx;
+  background: #ffffff;
+}
+.selected-type {
+  color: #b45309;
+  font-size: 22rpx;
+}
+.selected-name {
+  margin-top: 8rpx;
+  font-size: 31rpx;
+  font-weight: 600;
+}
+.selected-time {
+  margin-top: 6rpx;
+  color: #737b7a;
+  font-size: 23rpx;
+}
+.selected-pin {
+  color: #0f766e;
+  font-size: 50rpx;
+}
+.map-note {
+  margin-top: 22rpx;
+  color: #737b7a;
+  font-size: 23rpx;
+}
+
+.map-loading,
+.map-error,
+.map-empty {
+  margin-top: 22rpx;
+  padding: 22rpx;
+  border-radius: 16rpx;
+  color: #52615e;
+  background: #eef3f0;
+  font-size: 24rpx;
+  line-height: 1.6;
+}
+.map-loading {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  margin: 0;
+  white-space: nowrap;
+}
+.map-error {
+  color: #9a3412;
+  background: #fff7ed;
+}
+.map-place-list {
+  margin-top: 24rpx;
+}
+.map-place-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 20rpx;
+  padding: 20rpx 12rpx;
+  border-bottom: 1rpx solid #e7e3dc;
+  color: #52615e;
+  font-size: 23rpx;
+}
+.map-place-row.active {
+  color: #0f766e;
+}

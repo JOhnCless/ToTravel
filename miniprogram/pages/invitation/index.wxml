@@ -1,0 +1,24 @@
+<view class="page invitation-page">
+  <view class="page-header">
+    <view class="eyebrow">TOTRAVEL INVITATION</view>
+    <view class="page-title">申请加入旅行</view>
+    <view class="page-subtitle">为保护同行人的隐私，批准前不会展示旅行名称、目的地、成员或行程。</view>
+  </view>
+
+  <view class="card invitation-card">
+    <block wx:if="{{applied}}">
+      <view class="invitation-symbol">✓</view>
+      <view class="invitation-title">申请已提交</view>
+      <view class="invitation-copy">请等待旅行所有者批准。批准后，你可以从旅行列表进入。</view>
+    </block>
+    <block wx:else>
+      <view class="invitation-title">需要所有者批准</view>
+      <view class="invitation-copy">提交申请不会立即获得成员权限，也不会读取任何旅行内容。</view>
+      <button class="primary-button apply-button" loading="{{loading}}" disabled="{{loading || !token}}" bindtap="apply">
+        {{loading ? '正在提交…' : '确认申请加入'}}
+      </button>
+    </block>
+    <view wx:if="{{errorMessage}}" class="invitation-error" role="alert">{{errorMessage}}</view>
+    <view wx:if="{{!hasSession && !applied}}" class="muted">未登录时将先前往登录，请登录后重新打开邀请。</view>
+  </view>
+</view>

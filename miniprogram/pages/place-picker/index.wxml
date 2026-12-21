@@ -1,0 +1,46 @@
+<view class="page">
+  <view class="page-header">
+    <view class="eyebrow">PLACE LIBRARY</view>
+    <view class="page-title">选择地点</view>
+    <view class="page-subtitle">搜索确认后才保存；拒绝定位授权也能手动创建。</view>
+  </view>
+
+  <view wx:if="{{errorMessage}}" class="picker-error" role="alert">{{errorMessage}}</view>
+
+  <view class="card search-panel">
+    <input class="picker-input" value="{{query}}" placeholder="地点名称，例如：西湖" data-field="query" bindinput="onSearchInput" />
+    <input class="picker-input" value="{{city}}" placeholder="城市（可选），例如：杭州" data-field="city" bindinput="onSearchInput" />
+    <button class="primary-button picker-button" loading="{{searching}}" disabled="{{searching || saving}}" bindtap="search">搜索地点</button>
+  </view>
+
+  <view wx:if="{{candidates.length === 0 && !searching}}" class="empty-result">暂无候选结果，可调整关键词或手动创建。</view>
+  <view class="card candidate" wx:for="{{candidates}}" wx:key="sourcePlaceId">
+    <view class="candidate-name">{{item.name}}</view>
+    <view class="candidate-address">{{item.address || '未提供详细地址'}}</view>
+    <view class="candidate-city">{{item.province || ''}} {{item.city || ''}}</view>
+    <button class="secondary-button picker-button" loading="{{saving}}" disabled="{{saving}}" data-index="{{index}}" bindtap="selectCandidate">确认使用此地点</button>
+  </view>
+  <button wx:if="{{nextCursor}}" class="secondary-button picker-button" loading="{{searching}}" disabled="{{searching}}" bindtap="loadMore">加载更多</button>
+
+  <view class="section-title">没有合适结果？</view>
+  <view class="card manual-panel">
+    <button class="secondary-button" bindtap="chooseLocation">从地图选点（可拒绝）</button>
+    <button class="text-action" bindtap="toggleManual">{{showManual ? '收起手动输入' : '不授权定位，手动输入'}}</button>
+    <view wx:if="{{locationMessage}}" class="location-message">{{locationMessage}}</view>
+
+    <block wx:if="{{showManual}}">
+      <input class="picker-input" value="{{manualName}}" placeholder="地点名称 *" data-field="manualName" bindinput="onManualInput" />
+      <input class="picker-input" value="{{manualAddress}}" placeholder="详细地址（可选）" data-field="manualAddress" bindinput="onManualInput" />
+      <input class="picker-input" value="{{manualCity}}" placeholder="城市（可选）" data-field="manualCity" bindinput="onManualInput" />
+      <input class="picker-input" value="{{manualProvince}}" placeholder="省／州（可选）" data-field="manualProvince" bindinput="onManualInput" />
+      <input class="picker-input" value="{{manualLatitude}}" type="text" placeholder="纬度 *，例如 48.85837" data-field="manualLatitude" bindinput="onManualInput" />
+      <input class="picker-input" value="{{manualLongitude}}" type="text" placeholder="经度 *，例如 2.294481" data-field="manualLongitude" bindinput="onManualInput" />
+      <view class="coordinate-label">输入坐标系</view>
+      <view class="coordinate-options">
+        <button class="coordinate-option {{coordinateSystem === 'GCJ-02' ? 'active' : ''}}" data-value="GCJ-02" bindtap="setCoordinateSystem">GCJ-02</button>
+        <button class="coordinate-option {{coordinateSystem === 'WGS84' ? 'active' : ''}}" data-value="WGS84" bindtap="setCoordinateSystem">WGS84</button>
+      </view>
+      <button class="primary-button picker-button" loading="{{saving}}" disabled="{{saving}}" bindtap="saveManual">确认创建手动地点</button>
+    </block>
+  </view>
+</view>

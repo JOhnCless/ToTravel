@@ -1,0 +1,78 @@
+.picker-input {
+  width: 100%;
+  margin-top: 14rpx;
+  padding: 19rpx 20rpx;
+  border: 1rpx solid #dddcd6;
+  border-radius: 16rpx;
+  background: #fafaf8;
+  font-size: 26rpx;
+}
+.picker-input:first-child {
+  margin-top: 0;
+}
+.picker-button {
+  margin-top: 20rpx;
+}
+.picker-error,
+.location-message {
+  margin: 18rpx 0;
+  padding: 18rpx;
+  border-radius: 16rpx;
+  color: #8a4b20;
+  background: #fff8ed;
+  font-size: 24rpx;
+}
+.empty-result {
+  padding: 32rpx 16rpx;
+  color: #737b7a;
+  text-align: center;
+  font-size: 24rpx;
+}
+.candidate {
+  margin-top: 18rpx;
+}
+.candidate-name {
+  color: #263c38;
+  font-size: 30rpx;
+  font-weight: 600;
+}
+.candidate-address,
+.candidate-city {
+  margin-top: 8rpx;
+  color: #66706f;
+  font-size: 24rpx;
+}
+.manual-panel {
+  padding: 28rpx;
+}
+.text-action {
+  margin-top: 14rpx;
+  padding: 12rpx;
+  color: #0f766e;
+  background: transparent;
+  font-size: 24rpx;
+}
+.coordinate-label {
+  margin-top: 22rpx;
+  color: #53615f;
+  font-size: 24rpx;
+}
+.coordinate-options {
+  display: flex;
+  gap: 16rpx;
+  margin-top: 12rpx;
+}
+.coordinate-option {
+  flex: 1;
+  padding: 16rpx;
+  border: 1rpx solid #d4d8d5;
+  border-radius: 16rpx;
+  color: #53615f;
+  background: #ffffff;
+  font-size: 24rpx;
+}
+.coordinate-option.active {
+  border-color: #0f766e;
+  color: #0f766e;
+  background: #e8f3f0;
+}

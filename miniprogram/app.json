@@ -1,0 +1,43 @@
+{
+  "pages": [
+    "pages/trips/index",
+    "pages/footprint/index",
+    "pages/profile/index",
+    "pages/trip-detail/index",
+    "pages/trip-form/index",
+    "pages/checkin-form/index",
+    "pages/map/index",
+    "pages/invitation/index",
+    "pages/trip-members/index",
+    "pages/activity-form/index",
+    "pages/place-picker/index"
+  ],
+  "window": {
+    "navigationBarBackgroundColor": "#f7f5f0",
+    "navigationBarTextStyle": "black",
+    "navigationBarTitleText": "ToTravel",
+    "backgroundColor": "#f7f5f0"
+  },
+  "tabBar": {
+    "color": "#6b7280",
+    "selectedColor": "#0f766e",
+    "backgroundColor": "#ffffff",
+    "borderStyle": "white",
+    "list": [
+      {
+        "pagePath": "pages/trips/index",
+        "text": "旅行"
+      },
+      {
+        "pagePath": "pages/footprint/index",
+        "text": "足迹"
+      },
+      {
+        "pagePath": "pages/profile/index",
+        "text": "我的"
+      }
+    ]
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json"
+}

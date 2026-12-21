@@ -1,0 +1,90 @@
+<view class="page">
+  <view class="page-header">
+    <view class="eyebrow">CAPTURE THE MOMENT</view>
+    <view class="page-title">{{checkinId ? '编辑打卡' : '记录打卡'}}</view>
+    <view class="page-subtitle">照片、真实地点和当时的一点感受。</view>
+  </view>
+
+  <view wx:if="{{errorMessage}}" class="form-error" role="alert">
+    <view>{{errorMessage}}</view>
+    <button wx:if="{{showConflict}}" size="mini" bindtap="viewLatest">查看最新内容</button>
+  </view>
+
+  <view class="type-switch">
+    <view class="type-option {{checkinType === 'food' ? 'active' : ''}}" data-type="food" bindtap="selectType" role="button">美食</view>
+    <view class="type-option {{checkinType === 'attraction' ? 'active' : ''}}" data-type="attraction" bindtap="selectType" role="button">景点</view>
+  </view>
+
+  <view class="form-section">
+    <view class="field-label">照片 <text class="required">*</text><text class="field-hint"> {{photos.length}}/9</text></view>
+    <view class="photo-grid">
+      <view class="photo-item" wx:for="{{photos}}" wx:key="localId">
+        <image src="{{item.path}}" mode="aspectFill" class="photo-image" data-path="{{item.path}}" bindtap="previewPhoto" />
+        <view class="photo-status {{item.status}}">{{item.status === 'uploaded' ? '已上传' : (item.status === 'compressing' ? '处理中' : (item.status === 'uploading' ? '上传中' : (item.status === 'failed' ? '待重试' : '待上传')))}}</view>
+        <view wx:if="{{item.errorMessage}}" class="photo-error">{{item.errorMessage}}</view>
+        <view class="photo-remove" data-local-id="{{item.localId}}" bindtap="removePhoto" role="button" aria-label="移除照片">×</view>
+      </view>
+      <view wx:if="{{photos.length < 9}}" class="photo-add" bindtap="chooseImages" role="button">
+        <view class="photo-plus">＋</view>
+        <view class="photo-add-label">拍照／相册</view>
+      </view>
+    </view>
+    <view class="field-help">JPEG 默认质量 80，长边不超过 2560；失败图片可单独重试</view>
+  </view>
+
+  <view class="form-section fields-card">
+    <view class="field">
+      <view class="field-label">{{checkinType === 'food' ? '店铺／美食名称' : '景点名称'}} <text class="required">*</text></view>
+      <input class="text-input" value="{{title}}" data-field="title" bindinput="handleInput" placeholder="给这次到访起个名字" maxlength="120" />
+    </view>
+    <view class="field">
+      <view class="field-label">确认地点 <text class="required">*</text></view>
+      <button class="place-button" bindtap="choosePlace">{{placeName || '搜索或手动选择地点'}}</button>
+      <view class="field-help">无需定位权限也可搜索和手动选点</view>
+    </view>
+    <view class="field">
+      <view class="field-label">关联行程日</view>
+      <picker range="{{dayOptions}}" value="{{dayIndex}}" bindchange="selectDay">
+        <view class="picker-value">{{dayOptions[dayIndex] || occurredOn}} ⌄</view>
+      </picker>
+    </view>
+    <view class="field">
+      <view class="field-label">关联活动 <text class="field-hint">选填</text></view>
+      <picker range="{{activityOptions}}" range-key="title" value="{{activityIndex}}" bindchange="selectActivity">
+        <view class="picker-value">{{activityOptions[activityIndex].title || '不关联活动'}} ⌄</view>
+      </picker>
+    </view>
+    <view class="datetime-row">
+      <picker class="field" mode="date" value="{{occurredOn}}" bindchange="handleDateChange">
+        <view class="field-label">日期</view>
+        <view class="picker-value">{{occurredOn}} ⌄</view>
+      </picker>
+      <picker class="field" mode="time" value="{{occurredTime}}" bindchange="handleTimeChange">
+        <view class="field-label">时间</view>
+        <view class="picker-value">{{occurredTime}} ⌄</view>
+      </picker>
+    </view>
+    <view class="field">
+      <view class="field-label">同行成员 <text class="field-hint">选填</text></view>
+      <view wx:if="{{members.length === 0}}" class="field-help">当前没有可选成员</view>
+      <view class="member-list">
+        <view wx:for="{{members}}" wx:key="id" data-id="{{item.id}}" bindtap="toggleCompanion" class="member-option {{companionMembershipIds.indexOf(item.id) >= 0 ? 'selected' : ''}}">{{item.nickname}}</view>
+      </view>
+    </view>
+    <view class="field">
+      <view class="field-label">评分 <text class="field-hint">再次点击可取消</text></view>
+      <view class="rating-row">
+        <view wx:for="{{[1, 2, 3, 4, 5]}}" wx:key="*this" class="rating-star {{rating >= item ? 'selected' : ''}}" data-rating="{{item}}" bindtap="selectRating" role="button" aria-label="评分 {{item}} 星">★</view>
+      </view>
+    </view>
+    <view class="field">
+      <view class="field-label">笔记 <text class="field-hint">选填</text></view>
+      <textarea class="note-input" value="{{note}}" data-field="note" bindinput="handleInput" placeholder="味道、风景，或一起经历的小事…" maxlength="2000" auto-height />
+    </view>
+    <view class="field-help">时区：{{occurredTimezone}} · 草稿状态：{{status === 'published' ? '已发布' : '待全部照片确认后发布'}}</view>
+  </view>
+
+  <button class="primary-button submit-button" loading="{{saving}}" disabled="{{saving || loading}}" bindtap="save">{{checkinId ? '保存修改' : '创建并发布'}}</button>
+  <button wx:if="{{checkinId}}" class="danger-button" disabled="{{saving}}" bindtap="deleteCheckin">删除打卡</button>
+  <view class="field-help center-help">弱网或上传失败时保留文字、图片和幂等上下文；409 不会自动覆盖</view>
+</view>

@@ -1,0 +1,88 @@
+.form-card {
+  padding: 8rpx 30rpx;
+  border: 1rpx solid #e7e3dc;
+  border-radius: 24rpx;
+  background: #ffffff;
+}
+.field {
+  display: block;
+  padding: 26rpx 0;
+}
+.field + .field {
+  border-top: 1rpx solid #eeeae4;
+}
+.field-label {
+  margin-bottom: 14rpx;
+  color: #4b5755;
+  font-size: 25rpx;
+  font-weight: 600;
+}
+.required {
+  color: #b45309;
+}
+.text-input {
+  min-height: 62rpx;
+  padding: 0;
+  color: #1f2937;
+  font-size: 30rpx;
+}
+.date-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24rpx;
+  border-top: 1rpx solid #eeeae4;
+}
+.date-grid .field {
+  border: 0;
+}
+.picker-value {
+  min-height: 62rpx;
+  color: #1f3936;
+  font-size: 27rpx;
+  line-height: 62rpx;
+}
+.picker-arrow {
+  float: right;
+  color: #0f766e;
+}
+.date-tip {
+  margin: 24rpx 8rpx 0;
+  color: #737b7a;
+  font-size: 24rpx;
+}
+.submit-button {
+  margin-top: 36rpx;
+}
+.form-state {
+  padding: 60rpx 24rpx;
+  color: #737b7a;
+  text-align: center;
+}
+.form-error,
+.conflict-card {
+  margin-bottom: 24rpx;
+  padding: 24rpx;
+  border: 1rpx solid #e4c5ad;
+  border-radius: 20rpx;
+  color: #8a4b20;
+  background: #fff8ed;
+  font-size: 25rpx;
+}
+.conflict-card {
+  border-color: #9fc5c0;
+  color: #264d47;
+  background: #edf6f2;
+}
+.conflict-title {
+  font-size: 29rpx;
+  font-weight: 600;
+}
+.conflict-copy {
+  margin-top: 10rpx;
+  color: #58706b;
+  font-size: 24rpx;
+}
+.retry-button,
+.conflict-button {
+  margin-top: 20rpx;
+}

@@ -1,0 +1,64 @@
+.form-card {
+  padding: 30rpx;
+}
+.field-label {
+  margin: 24rpx 0 12rpx;
+  color: #53615f;
+  font-size: 24rpx;
+  font-weight: 600;
+}
+.field-label:first-child {
+  margin-top: 0;
+}
+.field-input,
+.field-textarea,
+.time-value {
+  width: 100%;
+  padding: 20rpx;
+  border: 1rpx solid #dddcd6;
+  border-radius: 16rpx;
+  background: #fafaf8;
+  font-size: 27rpx;
+}
+.field-textarea {
+  height: 160rpx;
+}
+.time-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18rpx;
+}
+.time-value {
+  color: #263c38;
+}
+.selected-place {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18rpx 20rpx;
+  border-radius: 16rpx;
+  color: #0f766e;
+  background: #e8f3f0;
+}
+.place-button,
+.save-button {
+  margin-top: 24rpx;
+}
+.form-error {
+  margin-bottom: 20rpx;
+  padding: 20rpx;
+  border-radius: 16rpx;
+  color: #8a4b20;
+  background: #fff8ed;
+  font-size: 24rpx;
+}
+.conflict-actions {
+  margin-bottom: 20rpx;
+}
+.text-action {
+  padding: 10rpx;
+  color: #0f766e;
+  background: transparent;
+  font-size: 23rpx;
+  line-height: 1.5;
+}

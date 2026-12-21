@@ -1,0 +1,35 @@
+# Dependencies
+node_modules/
+
+# Local runtime and build outputs
+.local/
+artifacts/
+dist/
+coverage/
+
+# Local environment
+.env
+.env.*
+!.env.example
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+
+# WeChat Mini Program generated files
+miniprogram/miniprogram_npm/
+miniprogram/**/*.js
+
+# Temporary files
+tmp/
+temp/

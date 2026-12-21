@@ -1,0 +1,44 @@
+<view class="map-page">
+  <map
+    id="travel-map"
+    class="travel-map"
+    latitude="{{latitude}}"
+    longitude="{{longitude}}"
+    scale="13"
+    markers="{{markers}}"
+    show-location="{{false}}"
+    bindmarkertap="selectMarker"
+  ></map>
+  <view class="map-badge">{{markers.length}} 个真实标记</view>
+  <view wx:if="{{loading}}" class="map-loading">正在加载地图…</view>
+</view>
+
+<view class="map-panel">
+  <view class="map-title">{{tripName}}</view>
+  <view wx:if="{{errorMessage}}" class="map-error" role="alert">
+    <view>{{errorMessage}}</view>
+    <button wx:if="{{showRetry}}" size="mini" bindtap="retry">重新加载</button>
+  </view>
+  <view class="map-legend">
+    <view class="legend-item"><view class="legend-dot itinerary"></view>行程地点</view>
+    <view class="legend-item"><view class="legend-dot checkin"></view>打卡地点</view>
+  </view>
+
+  <view wx:if="{{selectedPlace}}" class="selected-card">
+    <view>
+      <view class="selected-type">{{selectedPlace.type}}</view>
+      <view class="selected-name">{{selectedPlace.name}}</view>
+      <view class="selected-time">{{selectedPlace.time}}</view>
+      <view class="selected-time">{{selectedPlace.detail}}</view>
+    </view>
+    <view class="selected-pin">⌖</view>
+  </view>
+
+  <view wx:if="{{places.length > 1}}" class="map-place-list">
+    <view wx:for="{{places}}" wx:key="markerId" class="map-place-row {{selectedPlace.markerId === item.markerId ? 'active' : ''}}" data-marker-id="{{item.markerId}}" bindtap="selectPlace">
+      <text>{{item.type}} · {{item.name}}</text><text>{{item.time}}</text>
+    </view>
+  </view>
+  <view wx:elif="{{!loading && !errorMessage && markers.length === 0}}" class="map-empty">当前没有可显示的活动或已发布打卡；无坐标地点不会生成虚假标记。</view>
+  <view class="map-note">地图仅展示真实标记，不生成移动路线。无需定位授权，手动地点也可显示；视觉和点按需在微信开发者工具或真机中验收。</view>
+</view>

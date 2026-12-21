@@ -1,0 +1,125 @@
+.footprint-hero {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 310rpx;
+  overflow: hidden;
+  border-radius: 28rpx;
+  background: #dfeeea;
+}
+
+.footprint-orbit {
+  position: absolute;
+  border: 2rpx solid #a8cbc3;
+  border-radius: 50%;
+  transform: rotate(-18deg);
+}
+
+.orbit-one {
+  width: 470rpx;
+  height: 190rpx;
+}
+
+.orbit-two {
+  width: 320rpx;
+  height: 280rpx;
+}
+
+.footprint-center {
+  z-index: 1;
+  padding: 18rpx 26rpx;
+  border-radius: 999rpx;
+  color: #ffffff;
+  background: #0f766e;
+  font-size: 28rpx;
+  font-weight: 600;
+}
+
+.map-pin {
+  position: absolute;
+  width: 22rpx;
+  height: 22rpx;
+  border: 5rpx solid #ffffff;
+  border-radius: 50%;
+  background: #d97706;
+  box-shadow: 0 4rpx 10rpx rgba(15, 78, 71, 0.18);
+}
+
+.pin-one {
+  left: 150rpx;
+  top: 100rpx;
+}
+.pin-two {
+  right: 130rpx;
+  top: 80rpx;
+}
+.pin-three {
+  right: 180rpx;
+  bottom: 60rpx;
+}
+
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 18rpx;
+  margin-top: 24rpx;
+}
+
+.stat-card {
+  padding: 26rpx 30rpx;
+  border: 1rpx solid #e7e3dc;
+  border-radius: 22rpx;
+  background: #ffffff;
+}
+
+.summary-value {
+  color: #1f3936;
+  font-size: 42rpx;
+  font-weight: 700;
+}
+
+.summary-label {
+  margin-top: 4rpx;
+  color: #737b7a;
+  font-size: 24rpx;
+}
+
+.city-row {
+  display: flex;
+  align-items: center;
+}
+
+.city-dot {
+  width: 18rpx;
+  height: 56rpx;
+  margin-right: 22rpx;
+  border-radius: 999rpx;
+}
+
+.hangzhou {
+  background: #0f766e;
+}
+.chongqing {
+  background: #d97706;
+}
+.city-info {
+  flex: 1;
+}
+.city-name {
+  font-size: 30rpx;
+  font-weight: 600;
+}
+.city-meta {
+  margin-top: 4rpx;
+  color: #737b7a;
+  font-size: 23rpx;
+}
+.city-count {
+  margin-left: 16rpx;
+  color: #66706f;
+  font-size: 24rpx;
+}
+.map-button {
+  margin-top: 32rpx;
+}

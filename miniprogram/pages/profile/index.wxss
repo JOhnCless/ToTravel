@@ -1,0 +1,87 @@
+.profile-card {
+  display: flex;
+  align-items: center;
+  padding: 32rpx;
+  border-radius: 26rpx;
+  color: #ffffff;
+  background: #164e48;
+}
+
+.avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 96rpx;
+  height: 96rpx;
+  margin-right: 24rpx;
+  border: 2rpx solid rgba(255, 255, 255, 0.4);
+  border-radius: 50%;
+  background: #2f6f65;
+  font-size: 38rpx;
+}
+
+.profile-copy {
+  flex: 1;
+}
+.profile-name {
+  font-size: 34rpx;
+  font-weight: 600;
+}
+.profile-status {
+  margin-top: 6rpx;
+  color: #d5e5e0;
+  font-size: 23rpx;
+}
+.profile-card .tag {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.14);
+}
+.auth-button {
+  width: 100%;
+  margin-top: 24rpx;
+}
+.error-card {
+  margin-top: 20rpx;
+  padding: 22rpx 26rpx;
+  border: 1rpx solid #e5b8b2;
+  border-radius: 18rpx;
+  color: #8a2f27;
+  background: #fff3f1;
+  font-size: 24rpx;
+}
+.settings-list {
+  overflow: hidden;
+  border: 1rpx solid #e7e3dc;
+  border-radius: 24rpx;
+  background: #ffffff;
+}
+.setting-row {
+  padding: 28rpx 30rpx;
+}
+.setting-row + .setting-row {
+  border-top: 1rpx solid #eeeae4;
+}
+.setting-title {
+  font-size: 29rpx;
+  font-weight: 600;
+}
+.setting-description {
+  margin-top: 6rpx;
+  color: #737b7a;
+  font-size: 24rpx;
+}
+.privacy-card {
+  margin-top: 32rpx;
+  padding: 28rpx 30rpx;
+  border-radius: 22rpx;
+  background: #eee9df;
+}
+.privacy-title {
+  color: #4a5b57;
+  font-weight: 600;
+}
+.privacy-copy {
+  margin-top: 10rpx;
+  color: #66706f;
+  font-size: 24rpx;
+}

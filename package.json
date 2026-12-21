@@ -1,0 +1,32 @@
+{
+  "name": "totravel",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "多人旅行行程、地点与照片记录微信小程序",
+  "workspaces": [
+    "server",
+    "miniprogram"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspace @totravel/server",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "lint": "eslint .",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "build": "npm run build --workspaces --if-present",
+    "ci": "npm run format:check && npm run lint && npm run typecheck && npm test && npm run build"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.2.0",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.2",
+    "typescript-eslint": "^8.75.0"
+  }
+}

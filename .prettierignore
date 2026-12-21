@@ -1,0 +1,9 @@
+node_modules/
+.local/
+artifacts/
+tmp/
+dist/
+coverage/
+package-lock.json
+miniprogram/miniprogram_npm/
+miniprogram/**/*.js

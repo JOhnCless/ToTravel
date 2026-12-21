@@ -1,0 +1,57 @@
+<view class="page">
+  <view class="page-header">
+    <view class="eyebrow">TRAVEL COMPANIONS</view>
+    <view class="page-title">成员与邀请</view>
+    <view class="page-subtitle">{{tripName}} · 每次旅行最多 6 人</view>
+  </view>
+
+  <view wx:if="{{errorMessage}}" class="member-error" role="alert">
+    <view>{{errorMessage}}</view>
+    <button class="text-button" bindtap="retry">刷新</button>
+  </view>
+
+  <view wx:if="{{isOwner}}" class="card invite-panel">
+    <view class="section-heading">邀请新成员</view>
+    <view class="muted">邀请 7 天内有效，对方申请后仍需你批准。</view>
+    <button class="secondary-button panel-button" disabled="{{busy}}" bindtap="createInvitation">生成新邀请</button>
+    <block wx:if="{{shareToken}}">
+      <view class="share-expiry">邀请已生成，有效期至 {{shareExpiresAt}}</view>
+      <button class="primary-button panel-button" open-type="share">转发邀请卡片</button>
+    </block>
+  </view>
+
+  <block wx:if="{{isOwner}}">
+    <view class="section-title">待审批申请（{{pending.length}}）</view>
+    <view wx:if="{{pending.length === 0 && !loading}}" class="empty-members">暂无待审批申请</view>
+    <view class="card applicant" wx:for="{{pending}}" wx:key="id">
+      <view class="applicant-main">
+        <view class="member-name">{{item.applicant.nickname}}</view>
+        <view class="muted">申请已提交，批准前无旅行访问权限</view>
+      </view>
+      <view class="applicant-actions">
+        <button class="small-button danger-text" disabled="{{busy}}" data-id="{{item.id}}" bindtap="revoke">撤销邀请</button>
+        <button class="small-button" disabled="{{busy}}" data-id="{{item.id}}" data-decision="rejected" bindtap="respond">拒绝</button>
+        <button class="small-button approve" disabled="{{busy}}" data-id="{{item.id}}" data-decision="approved" bindtap="respond">批准</button>
+      </view>
+    </view>
+  </block>
+
+  <view class="section-title">有效成员（{{members.length}}）</view>
+  <view wx:if="{{members.length === 0 && !loading}}" class="empty-members">暂无可见成员</view>
+  <view class="card member-row" wx:for="{{members}}" wx:key="id">
+    <view class="member-avatar">{{item.initial}}</view>
+    <view class="member-main">
+      <view class="member-name">{{item.nickname}}</view>
+      <view class="muted">{{item.roleLabel}}</view>
+    </view>
+    <button
+      wx:if="{{isOwner && item.role !== 'owner'}}"
+      class="small-button danger-text"
+      disabled="{{busy}}"
+      data-id="{{item.id}}"
+      data-nickname="{{item.nickname}}"
+      bindtap="remove"
+    >移除</button>
+  </view>
+  <view wx:if="{{loading}}" class="empty-members">正在刷新成员状态…</view>
+</view>

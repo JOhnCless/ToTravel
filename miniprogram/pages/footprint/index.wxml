@@ -1,0 +1,56 @@
+<view class="page">
+  <view class="page-header">
+    <view class="eyebrow">FOOTPRINT</view>
+    <view class="page-title">旅行足迹</view>
+    <view class="page-subtitle">地点标记与连线，记录每一次真实到访。</view>
+  </view>
+
+  <view class="footprint-hero">
+    <view class="footprint-orbit orbit-one"></view>
+    <view class="footprint-orbit orbit-two"></view>
+    <view class="map-pin pin-one"></view>
+    <view class="map-pin pin-two"></view>
+    <view class="map-pin pin-three"></view>
+    <view class="footprint-center">2 座城市</view>
+  </view>
+
+  <view class="stats-grid">
+    <view class="stat-card">
+      <view class="summary-value">2</view>
+      <view class="summary-label">段旅行</view>
+    </view>
+    <view class="stat-card">
+      <view class="summary-value">9</view>
+      <view class="summary-label">个地点</view>
+    </view>
+    <view class="stat-card">
+      <view class="summary-value">18</view>
+      <view class="summary-label">次打卡</view>
+    </view>
+    <view class="stat-card">
+      <view class="summary-value">64</view>
+      <view class="summary-label">张照片</view>
+    </view>
+  </view>
+
+  <view class="section-title">最近到访</view>
+  <view class="card city-row">
+    <view class="city-dot hangzhou"></view>
+    <view class="city-info">
+      <view class="city-name">杭州</view>
+      <view class="city-meta">西湖、灵隐寺、龙井村</view>
+    </view>
+    <view class="city-count">6 次</view>
+  </view>
+  <view class="card city-row">
+    <view class="city-dot chongqing"></view>
+    <view class="city-info">
+      <view class="city-name">重庆</view>
+      <view class="city-meta">洪崖洞、山城步道、解放碑</view>
+    </view>
+    <view class="city-count">12 次</view>
+  </view>
+
+  <button class="primary-button map-button" bindtap="openMap">查看足迹地图原型</button>
+  <view class="prototype-note">示例统计与地点均为原型数据</view>
+</view>

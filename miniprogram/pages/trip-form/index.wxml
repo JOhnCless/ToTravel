@@ -1,0 +1,44 @@
+<view class="page">
+  <view class="page-header">
+    <view class="eyebrow">{{tripId ? 'EDIT JOURNEY' : 'NEW JOURNEY'}}</view>
+    <view class="page-title">{{pageTitle}}</view>
+    <view class="page-subtitle">先确定目的地的日子，具体安排可以慢慢补充。</view>
+  </view>
+
+  <view wx:if="{{tripId && loading && !loaded}}" class="form-state">正在加载旅行信息…</view>
+
+  <view wx:if="{{errorMessage}}" class="form-error" role="alert">
+    <view>{{errorMessage}}</view>
+    <button wx:if="{{tripId && !loaded}}" class="secondary-button retry-button" bindtap="retryLoad">重新加载</button>
+  </view>
+
+  <view wx:if="{{conflictCurrent}}" class="conflict-card">
+    <view class="conflict-title">发现更新版本</view>
+    <view class="conflict-copy">你的输入仍保留。查看最新版本后，请确认内容再决定是否保存。</view>
+    <button class="secondary-button conflict-button" bindtap="viewLatestConflict">查看最新版本</button>
+  </view>
+
+  <view wx:if="{{loaded}}" class="form-card">
+    <view class="field">
+      <view class="field-label">旅行名称 <text class="required">*</text></view>
+      <input class="text-input" value="{{name}}" data-field="name" bindinput="handleInput" placeholder="例如：西湖边的周末" maxlength="120" />
+    </view>
+    <view class="field">
+      <view class="field-label">目的地 <text class="required">*</text></view>
+      <input class="text-input" value="{{destination}}" data-field="destination" bindinput="handleInput" placeholder="城市或地区" maxlength="120" />
+    </view>
+    <view class="date-grid">
+      <picker class="field" mode="date" value="{{startDate}}" data-field="startDate" bindchange="handleDateChange">
+        <view class="field-label">开始日期</view>
+        <view class="picker-value">{{startDate}}<text class="picker-arrow">⌄</text></view>
+      </picker>
+      <picker class="field" mode="date" value="{{endDate}}" data-field="endDate" bindchange="handleDateChange">
+        <view class="field-label">结束日期</view>
+        <view class="picker-value">{{endDate}}<text class="picker-arrow">⌄</text></view>
+      </picker>
+    </view>
+  </view>
+
+  <view wx:if="{{loaded}}" class="date-tip">创建后会按日期生成每日行程；缩短日期不会静默删除已有活动。</view>
+  <button wx:if="{{loaded}}" class="primary-button submit-button" disabled="{{saving || loading}}" bindtap="saveTrip">{{saving ? '正在保存…' : (tripId ? '保存修改' : '创建旅行')}}</button>
+</view>

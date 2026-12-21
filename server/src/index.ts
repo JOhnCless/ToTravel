@@ -1,0 +1,91 @@
+import { buildApp } from './app.js';
+import { ActivityService } from './activities/activity-service.js';
+import { PostgresActivityRepository } from './activities/postgres-activity-repository.js';
+import { CheckinService } from './checkins/checkin-service.js';
+import { PhotoService } from './checkins/photo-service.js';
+import { PostgresCheckinRepository } from './checkins/postgres-checkin-repository.js';
+import { AuthService } from './auth/auth-service.js';
+import { PostgresSessionRepository } from './auth/postgres-session-repository.js';
+import { PostgresUserRepository } from './auth/postgres-user-repository.js';
+import { createWechatAuthProvider } from './auth/wechat.js';
+import { MapService } from './maps/map-service.js';
+import { PostgresMapRepository } from './maps/postgres-map-repository.js';
+import { loadConfig } from './config.js';
+import { createDbPool } from './db.js';
+import { PostgresIdempotencyRepository } from './idempotency/postgres-idempotency-repository.js';
+import { MemberService } from './members/member-service.js';
+import { PostgresMemberRepository } from './members/postgres-member-repository.js';
+import { PlaceService } from './places/place-service.js';
+import { PostgresPlaceRepository } from './places/postgres-place-repository.js';
+import { createTencentPlaceSearch } from './places/tencent.js';
+import { createPhotoStorage } from './storage/photo-storage.js';
+import { PostgresTripRepository } from './trips/postgres-trip-repository.js';
+import { TripService } from './trips/trip-service.js';
+
+const config = loadConfig();
+const pool = createDbPool();
+const users = new PostgresUserRepository(pool);
+const sessions = new PostgresSessionRepository(pool);
+const authService = new AuthService(users, sessions, createWechatAuthProvider(config), {
+  accessTokenTtlSeconds: config.ACCESS_TOKEN_TTL_SECONDS,
+  refreshTokenTtlSeconds: config.REFRESH_TOKEN_TTL_SECONDS,
+});
+const tripService = new TripService(new PostgresTripRepository(pool));
+const memberService = new MemberService(new PostgresMemberRepository(pool));
+const activityService = new ActivityService(new PostgresActivityRepository(pool));
+const placeService = new PlaceService(
+  new PostgresPlaceRepository(pool),
+  createTencentPlaceSearch(config),
+);
+const checkinRepository = new PostgresCheckinRepository(pool);
+const idempotencyRepository = new PostgresIdempotencyRepository(pool);
+const photoStorage = createPhotoStorage(config);
+const checkinService = new CheckinService(checkinRepository, idempotencyRepository, photoStorage);
+const photoService = new PhotoService(checkinRepository, idempotencyRepository, photoStorage);
+const mapService = new MapService(new PostgresMapRepository(pool));
+const app = await buildApp(config, {
+  authService,
+  tripService,
+  memberService,
+  activityService,
+  placeService,
+  checkinService,
+  photoService,
+  mapService,
+});
+
+let isClosing = false;
+
+async function shutdown(signal: string): Promise<void> {
+  if (isClosing) {
+    return;
+  }
+
+  isClosing = true;
+  app.log.info({ signal }, '正在关闭 ToTravel 后端服务');
+  await app.close();
+  process.exit(0);
+}
+
+process.on('SIGINT', () => {
+  void shutdown('SIGINT');
+});
+
+process.on('SIGTERM', () => {
+  void shutdown('SIGTERM');
+});
+
+app.addHook('onClose', async () => {
+  photoStorage.destroy();
+  await pool.end();
+});
+
+try {
+  await pool.query('SELECT 1');
+  app.log.info('PostgreSQL 连接验证通过');
+  await app.listen({ host: config.HOST, port: config.PORT });
+} catch (error) {
+  app.log.error(error);
+  await app.close();
+  process.exit(1);
+}

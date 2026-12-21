@@ -1,0 +1,47 @@
+<view class="page">
+  <view class="page-header">
+    <view class="eyebrow">ITINERARY ACTIVITY</view>
+    <view class="page-title">{{activityId ? '编辑活动' : '新增活动'}}</view>
+    <view class="page-subtitle">时间可选；保存失败时，当前输入不会丢失。</view>
+  </view>
+
+  <view wx:if="{{errorMessage}}" class="form-error" role="alert">{{errorMessage}}</view>
+  <view wx:if="{{showConflict}}" class="conflict-actions">
+    <button class="secondary-button" bindtap="viewLatest">查看最新内容</button>
+    <button class="text-action" bindtap="keepEditing">继续保留我的输入</button>
+  </view>
+
+  <view class="card form-card">
+    <view class="field-label">活动名称 *</view>
+    <input class="field-input" value="{{title}}" maxlength="120" placeholder="例如：西湖散步" data-field="title" bindinput="onInput" />
+
+    <view class="field-label">备注</view>
+    <textarea class="field-textarea" value="{{note}}" maxlength="2000" placeholder="集合点、预约信息等" data-field="note" bindinput="onInput" />
+
+    <view class="time-grid">
+      <view>
+        <view class="field-label">开始时间</view>
+        <picker mode="time" value="{{startTime}}" data-field="startTime" bindchange="onTimeChange">
+          <view class="time-value">{{startTime || '选择时间'}}</view>
+        </picker>
+      </view>
+      <view>
+        <view class="field-label">结束时间</view>
+        <picker mode="time" value="{{endTime}}" data-field="endTime" bindchange="onTimeChange">
+          <view class="time-value">{{endTime || '选择时间'}}</view>
+        </picker>
+      </view>
+    </view>
+
+    <view class="field-label">地点</view>
+    <view wx:if="{{placeName}}" class="selected-place">
+      <view>{{placeName}}</view>
+      <button class="text-action" bindtap="clearPlace">移除地点</button>
+    </view>
+    <button class="secondary-button place-button" bindtap="choosePlace">{{placeId ? '更换地点' : '搜索或手动选点'}}</button>
+  </view>
+
+  <button class="primary-button save-button" loading="{{saving}}" disabled="{{saving || loading}}" bindtap="save">
+    {{saving ? '正在保存…' : '保存活动'}}
+  </button>
+</view>

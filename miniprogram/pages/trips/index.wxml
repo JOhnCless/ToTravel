@@ -1,0 +1,57 @@
+<view class="page">
+  <view class="page-header hero">
+    <view>
+      <view class="eyebrow">TO TRAVEL, TO REMEMBER</view>
+      <view class="page-title">{{title}}</view>
+      <view class="page-subtitle">把同行的日子，整理成值得回看的故事。</view>
+    </view>
+    <view class="hero-mark">旅</view>
+  </view>
+
+  <view class="section-tabs" role="tablist" aria-label="旅行分区">
+    <view
+      wx:for="{{sections}}"
+      wx:key="key"
+      class="section-tab {{section === item.key ? 'active' : ''}}"
+      data-section="{{item.key}}"
+      bindtap="handleSection"
+      role="tab"
+      aria-selected="{{section === item.key}}"
+    >{{item.label}}</view>
+  </view>
+
+  <view wx:if="{{errorMessage}}" class="load-error" role="alert">
+    <view>{{errorMessage}}</view>
+    <button class="error-retry" bindtap="retry">重新加载</button>
+  </view>
+
+  <view wx:if="{{loading && trips.length === 0}}" class="list-state">正在加载旅行…</view>
+
+  <view wx:elif="{{!errorMessage && trips.length === 0}}" class="list-state empty-state">
+    <view class="empty-symbol">○</view>
+    <view class="empty-title">这里还空着</view>
+    <view class="empty-copy">{{emptyText}}</view>
+  </view>
+
+  <view wx:for="{{trips}}" wx:key="id" class="card trip-card" data-trip-id="{{item.id}}" bindtap="openTrip" role="button" aria-label="查看{{item.name}}旅行详情">
+    <view class="trip-topline">
+      <view class="trip-status">{{item.statusLabel}}</view>
+      <view class="trip-destination">{{item.destinationName}}</view>
+    </view>
+    <view class="trip-name">{{item.name}}</view>
+    <view class="trip-dates">{{item.dateRange}}</view>
+    <view class="trip-stats">
+      <view class="stat-item">
+        <text class="stat-value">{{item.dayCount}}</text>
+        <text class="stat-label">天行程</text>
+      </view>
+      <view class="card-arrow">›</view>
+    </view>
+  </view>
+
+  <view wx:if="{{loadingMore}}" class="pagination-state">正在加载更多…</view>
+  <button wx:elif="{{hasMore}}" class="secondary-button more-button" bindtap="loadMore">加载更多</button>
+  <view wx:elif="{{trips.length > 0}}" class="pagination-state">已经到底了</view>
+
+  <button class="primary-button create-button" bindtap="createTrip">＋ 创建旅行</button>
+</view>

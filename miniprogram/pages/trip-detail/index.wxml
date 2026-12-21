@@ -1,0 +1,106 @@
+<view class="page">
+  <view wx:if="{{loading && !trip}}" class="detail-state">正在加载旅行详情…</view>
+
+  <view wx:if="{{errorMessage}}" class="detail-error" role="alert">
+    <view>{{errorMessage}}</view>
+    <button wx:if="{{showRetry}}" class="error-retry" bindtap="retry">重新加载</button>
+  </view>
+
+  <block wx:if="{{trip}}">
+    <view class="trip-hero">
+      <view class="trip-overline">{{trip.statusLabel}}</view>
+      <view class="trip-title">{{trip.name}}</view>
+      <view class="trip-meta">{{trip.destinationName}} · {{trip.dateRange}}</view>
+      <view class="trip-members">共 {{trip.dayCount}} 天行程</view>
+      <view class="hero-links">
+        <button class="hero-link" bindtap="openMembers">成员与邀请</button>
+        <button class="hero-link" bindtap="editTrip">编辑基础信息</button>
+        <button wx:if="{{isOwner}}" class="hero-link" disabled="{{archiving}}" bindtap="toggleArchive">{{archiving ? '处理中…' : (trip.archivedAt ? '取消归档' : '归档旅行')}}</button>
+      </view>
+    </view>
+
+    <view class="button-row hero-actions">
+      <button class="secondary-button" bindtap="openMap">查看旅行地图</button>
+      <button class="primary-button" bindtap="addCheckin">＋ 记录打卡</button>
+    </view>
+
+    <scroll-view wx:if="{{days.length > 0}}" class="day-scroll" scroll-x enhanced show-scrollbar="{{false}}">
+      <view class="day-tabs">
+        <view
+          wx:for="{{days}}"
+          wx:key="id"
+          class="day-tab {{currentDayIndex === index ? 'active' : ''}} {{item.outOfRange ? 'out-of-range' : ''}}"
+          data-index="{{index}}"
+          bindtap="selectDay"
+          role="button"
+        >
+          <view class="day-week">{{item.label}}</view>
+          <view class="day-date">{{item.dateLabel}}</view>
+        </view>
+      </view>
+    </scroll-view>
+
+    <view wx:if="{{currentDayIndex >= 0}}" class="day-heading">
+      <view>
+        <view class="section-title inline-title">{{currentFullDate}}</view>
+        <view wx:if="{{currentOutOfRange}}" class="range-warning">不在当前旅行日期范围内，活动仍保留</view>
+      </view>
+      <view class="day-heading-actions">
+        <view class="activity-count">{{currentActivities.length}} 项安排</view>
+        <button class="add-activity-button" bindtap="addActivity">＋ 活动</button>
+      </view>
+    </view>
+
+    <view wx:if="{{currentActivities.length > 0}}" class="timeline">
+      <view class="activity" wx:for="{{currentActivities}}" wx:key="id">
+        <view class="activity-time">{{item.timeLabel}}</view>
+        <view class="timeline-rail">
+          <view class="timeline-dot"></view>
+          <view class="timeline-line"></view>
+        </view>
+        <view class="activity-card">
+          <view class="activity-title">{{item.title}}</view>
+          <view wx:if="{{item.note}}" class="activity-note">{{item.note}}</view>
+          <view wx:else class="activity-note muted-note">未填写备注</view>
+          <view wx:if="{{item.placeId}}" class="activity-place">已关联地点</view>
+          <view class="activity-actions">
+            <button class="activity-action" disabled="{{activityBusy || index === 0}}" data-index="{{index}}" data-direction="-1" bindtap="moveActivity">上移</button>
+            <button class="activity-action" disabled="{{activityBusy || index === currentActivities.length - 1}}" data-index="{{index}}" data-direction="1" bindtap="moveActivity">下移</button>
+            <button class="activity-action" data-id="{{item.id}}" bindtap="editActivity">编辑</button>
+            <button class="activity-action delete-action" disabled="{{activityBusy}}" data-id="{{item.id}}" bindtap="deleteActivity">删除</button>
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <view wx:if="{{currentCheckins.length > 0}}" class="checkin-section">
+      <view class="section-title">当日打卡</view>
+      <view class="checkin-card" wx:for="{{currentCheckins}}" wx:key="id">
+        <image wx:if="{{item.coverUrl}}" class="checkin-cover" src="{{item.coverUrl}}" mode="aspectFill" />
+        <view class="checkin-body">
+          <view class="checkin-heading">{{item.type === 'food' ? '美食' : '景点'}} · {{item.occurredTimeLocal}}</view>
+          <view class="checkin-title">{{item.title}}</view>
+          <view class="checkin-meta">{{item.photoCount}} 张照片{{item.activityTitle ? ' · ' + item.activityTitle : ''}}</view>
+          <view wx:if="{{item.note}}" class="checkin-note">{{item.note}}</view>
+          <view class="activity-actions">
+            <button class="activity-action" data-id="{{item.id}}" bindtap="editCheckin">编辑</button>
+            <button class="activity-action delete-action" disabled="{{activityBusy}}" data-id="{{item.id}}" bindtap="deleteCheckin">删除</button>
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <view wx:if="{{currentDayIndex >= 0 && currentActivities.length === 0 && currentCheckins.length === 0}}" class="empty-day">
+      <view class="empty-symbol">○</view>
+      <view class="empty-title">这一天还没有安排</view>
+      <view class="empty-copy">留一点空白，也可以自由探索。</view>
+    </view>
+
+    <view wx:elif="{{!loading && !errorMessage}}" class="empty-day">
+      <view class="empty-title">还没有行程日</view>
+      <view class="empty-copy">请检查旅行日期，或稍后重新加载。</view>
+    </view>
+  </block>
+
+  <view class="prototype-note">活动、打卡、地点和成员协作均使用真实接口；地图视觉与真机图片需外部验收</view>
+</view>

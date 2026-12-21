@@ -1,0 +1,5 @@
+{
+  "navigationBarTitleText": "旅行",
+  "enablePullDownRefresh": true,
+  "onReachBottomDistance": 80
+}
