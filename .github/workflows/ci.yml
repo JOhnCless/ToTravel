@@ -39,6 +39,9 @@ jobs:
     steps:
       - name: 检出代码
         uses: actions/checkout@v4
+        with:
+          # SHA-256 仓库按分支／PR ref 拉取，避免将对象 ID 误作远程 ref。
+          ref: ${{ github.event_name == 'push' && github.ref_name || github.ref }}
       - name: 配置 Node.js
         uses: actions/setup-node@v4
         with:
