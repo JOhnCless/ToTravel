@@ -1,1 +1,6 @@
-{ "navigationBarTitleText": "记录打卡" }
+{
+  "navigationBarTitleText": "记录打卡",
+  "usingComponents": {
+    "field-diff": "/components/field-diff/index"
+  }
+}

@@ -207,6 +207,27 @@
   font-size: 25rpx;
   line-height: 1.6;
 }
+.conflict-panel {
+  margin-bottom: 24rpx;
+}
+.conflict-title {
+  margin-bottom: 12rpx;
+  color: #9a3412;
+  font-size: 25rpx;
+  font-weight: 600;
+}
+.conflict-actions {
+  margin-top: 16rpx;
+}
+.text-action {
+  color: #0f766e;
+  background: transparent;
+  font-size: 23rpx;
+}
+.review-conflict,
+.history-button {
+  margin-top: 20rpx;
+}
 .danger-button {
   margin-top: 20rpx;
   color: #b91c1c;

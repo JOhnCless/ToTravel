@@ -1,0 +1,37 @@
+<view class="page">
+  <view class="page-header">
+    <view class="eyebrow">TRIP TIMELINE</view>
+    <view class="page-title">旅行时间线</view>
+    <view class="page-subtitle">按发生日期回看真实活动与已发布打卡。</view>
+  </view>
+
+  <view wx:if="{{loading && groups.length === 0}}" class="timeline-state">正在加载时间线…</view>
+  <view wx:if="{{errorMessage}}" class="timeline-error" role="alert">
+    <view>{{errorMessage}}</view>
+    <button disabled="{{loading || loadingMore}}" bindtap="retry">重试</button>
+  </view>
+  <view wx:if="{{!loading && !errorMessage && groups.length === 0}}" class="timeline-state empty-timeline">
+    <view class="empty-title">还没有可回看的记录</view>
+    <view>添加活动或发布打卡后，内容会按日期出现在这里。</view>
+  </view>
+
+  <view wx:for="{{groups}}" wx:key="occurredOn" class="date-group">
+    <view class="date-heading">{{item.occurredOn}}</view>
+    <view wx:for="{{item.entries}}" wx:for-item="entry" wx:key="id" class="timeline-entry" data-source="{{entry.source}}" data-object-id="{{entry.objectId}}" bindtap="openEntry" role="button">
+      <view class="entry-time">{{entry.timeLabel}}</view>
+      <view class="timeline-rail"><view class="timeline-dot"></view><view class="timeline-line"></view></view>
+      <view class="entry-card">
+        <image wx:if="{{entry.source === 'checkin' && entry.coverUrl && !entry.coverFailed}}" class="entry-cover" src="{{entry.coverUrl}}" mode="aspectFill" data-id="{{entry.id}}" binderror="onCoverError" />
+        <view wx:if="{{entry.source === 'checkin' && (!entry.coverUrl || entry.coverFailed)}}" class="cover-fallback">{{entry.coverFailed ? '封面加载失败' : '打卡记录'}}</view>
+        <view class="entry-kind">{{entry.kindLabel}}<text wx:if="{{entry.ratingLabel}}" class="entry-rating"> · {{entry.ratingLabel}}</text></view>
+        <view class="entry-title">{{entry.title}}</view>
+        <view class="entry-place">{{entry.placeLabel}}</view>
+        <view wx:if="{{entry.note}}" class="entry-note">{{entry.note}}</view>
+        <view class="edit-hint">查看并编辑 ›</view>
+      </view>
+    </view>
+  </view>
+
+  <button wx:if="{{hasMore && groups.length > 0}}" class="secondary-button load-more" loading="{{loadingMore}}" disabled="{{loadingMore}}" bindtap="loadMore">{{loadingMore ? '正在加载…' : '加载更多'}}</button>
+  <view wx:if="{{!hasMore && groups.length > 0}}" class="timeline-end">已显示全部记录</view>
+</view>

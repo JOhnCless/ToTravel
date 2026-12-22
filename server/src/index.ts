@@ -12,6 +12,8 @@ import { MapService } from './maps/map-service.js';
 import { PostgresMapRepository } from './maps/postgres-map-repository.js';
 import { loadConfig } from './config.js';
 import { createDbPool } from './db.js';
+import { HistoryService } from './history/history-service.js';
+import { PostgresHistoryRepository } from './history/postgres-history-repository.js';
 import { PostgresIdempotencyRepository } from './idempotency/postgres-idempotency-repository.js';
 import { MemberService } from './members/member-service.js';
 import { PostgresMemberRepository } from './members/postgres-member-repository.js';
@@ -19,6 +21,8 @@ import { PlaceService } from './places/place-service.js';
 import { PostgresPlaceRepository } from './places/postgres-place-repository.js';
 import { createTencentPlaceSearch } from './places/tencent.js';
 import { createPhotoStorage } from './storage/photo-storage.js';
+import { PostgresTimelineRepository } from './timeline/postgres-timeline-repository.js';
+import { TimelineService } from './timeline/timeline-service.js';
 import { PostgresTripRepository } from './trips/postgres-trip-repository.js';
 import { TripService } from './trips/trip-service.js';
 
@@ -43,6 +47,8 @@ const photoStorage = createPhotoStorage(config);
 const checkinService = new CheckinService(checkinRepository, idempotencyRepository, photoStorage);
 const photoService = new PhotoService(checkinRepository, idempotencyRepository, photoStorage);
 const mapService = new MapService(new PostgresMapRepository(pool));
+const historyService = new HistoryService(new PostgresHistoryRepository(pool));
+const timelineService = new TimelineService(new PostgresTimelineRepository(pool), photoStorage);
 const app = await buildApp(config, {
   authService,
   tripService,
@@ -52,6 +58,8 @@ const app = await buildApp(config, {
   checkinService,
   photoService,
   mapService,
+  historyService,
+  timelineService,
 });
 
 let isClosing = false;

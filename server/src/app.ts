@@ -17,11 +17,13 @@ import { registerMapRoutes } from './maps/map-routes.js';
 import type { MapService } from './maps/map-service.js';
 import type { AppConfig } from './config.js';
 import { DomainError } from './errors.js';
+import { registerHistoryRoutes, type HistoryRoutesService } from './history/history-routes.js';
 import { registerMemberRoutes, type MemberRoutesService } from './members/member-routes.js';
 import { registerPlaceRoutes, type PlaceRoutesService } from './places/place-routes.js';
 import { TripValidationError } from './trips/domain.js';
 import { registerTripRoutes, type TripRoutesService } from './trips/trip-routes.js';
 import { TripError } from './trips/types.js';
+import { registerTimelineRoutes, type TimelineRoutesService } from './timeline/timeline-routes.js';
 
 export interface AppDependencies {
   authService?: AuthRoutesService;
@@ -33,6 +35,8 @@ export interface AppDependencies {
   checkinService?: CheckinRoutesService;
   photoService?: PhotoRoutesService;
   mapService?: Pick<MapService, 'getTripMap'>;
+  historyService?: HistoryRoutesService;
+  timelineService?: TimelineRoutesService;
 }
 
 function errorBody(
@@ -203,6 +207,20 @@ export async function buildApp(
       throw new Error('照片接口必须配置鉴权服务');
     }
     registerPhotoRoutes(app, authenticator, dependencies.photoService);
+  }
+  if (dependencies.historyService) {
+    const authenticator = dependencies.authenticator ?? dependencies.authService;
+    if (!authenticator) {
+      throw new Error('历史接口必须配置鉴权服务');
+    }
+    registerHistoryRoutes(app, authenticator, dependencies.historyService);
+  }
+  if (dependencies.timelineService) {
+    const authenticator = dependencies.authenticator ?? dependencies.authService;
+    if (!authenticator) {
+      throw new Error('时间线接口必须配置鉴权服务');
+    }
+    registerTimelineRoutes(app, authenticator, dependencies.timelineService);
   }
 
   return app;

@@ -10,7 +10,9 @@
     "pages/invitation/index",
     "pages/trip-members/index",
     "pages/activity-form/index",
-    "pages/place-picker/index"
+    "pages/place-picker/index",
+    "pages/trip-history/index",
+    "pages/timeline/index"
   ],
   "window": {
     "navigationBarBackgroundColor": "#f7f5f0",

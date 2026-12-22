@@ -107,6 +107,7 @@ export async function submitCheckinPhotos(
   for (const [index, original] of items.entries()) {
     if (original.status === 'uploaded') continue;
     let photo = items[index];
+    let apiRequest = true;
     try {
       if (!photo.target) {
         update(index, { status: 'uploading', errorMessage: undefined });
@@ -119,17 +120,26 @@ export async function submitCheckinPhotos(
         photo = items[index];
       }
       update(index, { status: 'uploading', errorMessage: undefined });
+      apiRequest = false;
       const binary = await dependencies.read(photo.path);
       await retryTransient(
         () => dependencies.upload(photo.target!, binary, photo.mimeType),
         dependencies.sleep,
       );
+      apiRequest = true;
       current = await retryTransient(
         () => dependencies.confirm(current.id, photo, `photo-confirm-${photo.target!.photoId}`),
         dependencies.sleep,
       );
       update(index, { status: 'uploaded', errorMessage: undefined });
     } catch (error) {
+      if (
+        apiRequest &&
+        error instanceof ApiError &&
+        (error.code === 'VERSION_CONFLICT' || error.statusCode === 401)
+      ) {
+        throw error;
+      }
       update(index, {
         status: 'failed',
         errorMessage: error instanceof Error ? error.message : '照片上传失败，请重试',

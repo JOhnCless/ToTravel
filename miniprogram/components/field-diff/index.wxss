@@ -1,0 +1,61 @@
+.field-diff {
+  overflow: hidden;
+  border: 1rpx solid #e7e3dc;
+  border-radius: 18rpx;
+  background: #fff;
+}
+.diff-empty {
+  padding: 24rpx;
+  color: #7a8180;
+  font-size: 23rpx;
+}
+.diff-row {
+  padding: 22rpx 24rpx;
+}
+.diff-row + .diff-row {
+  border-top: 1rpx solid #eeeae4;
+}
+.diff-label {
+  margin-bottom: 14rpx;
+  color: #374151;
+  font-size: 25rpx;
+  font-weight: 600;
+}
+.diff-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16rpx;
+}
+.diff-value {
+  min-width: 0;
+  padding: 16rpx;
+  border-radius: 12rpx;
+  background: #f7f7f4;
+  color: #46534f;
+  font-size: 24rpx;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  white-space: pre-wrap;
+}
+.diff-value.missing {
+  color: #8b918f;
+  background: #f3f3f0;
+}
+.diff-heading {
+  margin-bottom: 6rpx;
+  color: #7a8180;
+  font-size: 20rpx;
+}
+.collection-changes {
+  margin-top: 12rpx;
+  font-size: 22rpx;
+  overflow-wrap: anywhere;
+}
+.added {
+  color: #0f766e;
+}
+.removed {
+  margin-top: 4rpx;
+  color: #9a541d;
+}

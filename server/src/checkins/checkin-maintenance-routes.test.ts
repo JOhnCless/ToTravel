@@ -243,6 +243,52 @@ describe('打卡编辑、照片删除与级联软删除', { skip: !testDatabaseU
     assert.ok(!JSON.stringify(audit.rows[0]).includes('storage_bucket'));
   });
 
+  it('两名有效成员基于同一版本并发编辑时仅一个写入成功', async () => {
+    const checkin = await create();
+    const updates = [
+      { token: 'owner-token', title: '所有者并发修改' },
+      { token: 'member-token', title: '成员并发修改' },
+    ] as const;
+
+    const responses = await Promise.all(
+      updates.map(({ token, title }) =>
+        request(token, 'PATCH', `/checkins/${checkin.id}`, {
+          title,
+          version: checkin.version,
+        }),
+      ),
+    );
+
+    assert.deepEqual(responses.map((response) => response.statusCode).sort(), [200, 409]);
+    const winnerIndex = responses.findIndex((response) => response.statusCode === 200);
+    const loserIndex = responses.findIndex((response) => response.statusCode === 409);
+    const winner = responses[winnerIndex].json<Checkin>();
+    const conflict = responses[loserIndex].json<{ error: { code: string; current: Checkin } }>();
+    assert.equal(winner.title, updates[winnerIndex].title);
+    assert.equal(winner.version, checkin.version + 1);
+    assert.equal(conflict.error.code, 'VERSION_CONFLICT');
+    assert.deepEqual(conflict.error.current, winner);
+
+    const stored = await pool.query<{ title: string; version: number; updated_by: string }>(
+      'SELECT title, version, updated_by FROM checkins WHERE id = $1',
+      [checkin.id],
+    );
+    assert.deepEqual(stored.rows[0], {
+      title: winner.title,
+      version: winner.version,
+      updated_by: winner.updatedBy,
+    });
+    assert.notEqual(stored.rows[0].title, updates[loserIndex].title);
+    const successfulWrites = responses.filter((response) => response.statusCode === 200).length;
+    const audits = await pool.query<{ count: number; actor_user_id: string }>(
+      `SELECT count(*)::int AS count, max(actor_user_id::text) AS actor_user_id
+       FROM audit_events WHERE object_type = 'checkin' AND object_id = $1 AND action = 'update'`,
+      [checkin.id],
+    );
+    assert.equal(audits.rows[0].count, successfulWrites);
+    assert.equal(audits.rows[0].actor_user_id, winner.updatedBy);
+  });
+
   it('删除打卡校验版本，30 天软删除且保留照片物理记录', async () => {
     const checkin = await create('published', 2);
     assert.equal(

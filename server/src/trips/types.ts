@@ -96,7 +96,7 @@ export interface TripListPage {
 }
 
 export interface TripRepository {
-  createTrip(ownerId: string, input: TripInput): Promise<TripRecord>;
+  createTrip(ownerId: string, input: TripInput, requestId?: string): Promise<TripRecord>;
   listTrips(userId: string, filter: TripListFilter): Promise<TripRecordPage>;
   findTripById(userId: string, tripId: string): Promise<TripRecord | null>;
   listTripDays(userId: string, tripId: string): Promise<TripDay[] | null>;
@@ -104,14 +104,21 @@ export interface TripRepository {
     userId: string,
     tripId: string,
     input: TripInput & { version: number },
+    requestId?: string,
   ): Promise<UpdateTripRecordResult>;
   setArchived(
     userId: string,
     tripId: string,
     archived: boolean,
     version: number,
+    requestId?: string,
   ): Promise<ArchiveTripRecordResult>;
-  deleteTrip(userId: string, tripId: string, version: number): Promise<DeleteTripRecordResult>;
+  deleteTrip(
+    userId: string,
+    tripId: string,
+    version: number,
+    requestId?: string,
+  ): Promise<DeleteTripRecordResult>;
   restoreTrip(userId: string, tripId: string): Promise<RestoreTripRecordResult>;
 }
 

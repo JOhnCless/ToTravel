@@ -1,0 +1,20 @@
+<view class="field-diff">
+  <view wx:if="{{rows.length === 0}}" class="diff-empty">没有可展示的字段差异</view>
+  <view wx:for="{{rows}}" wx:key="key" class="diff-row">
+    <view class="diff-label">{{item.label}}</view>
+    <view class="diff-columns">
+      <view class="diff-value {{item.beforeMissing ? 'missing' : ''}}">
+        <view class="diff-heading">{{mode === 'conflict' ? '我的输入' : '修改前'}}</view>
+        <text>{{item.before}}</text>
+      </view>
+      <view class="diff-value {{item.afterMissing ? 'missing' : ''}}">
+        <view class="diff-heading">{{mode === 'conflict' ? '最新内容' : '修改后'}}</view>
+        <text>{{item.after}}</text>
+      </view>
+    </view>
+    <view wx:if="{{item.addedText || item.removedText}}" class="collection-changes">
+      <view wx:if="{{item.addedText}}" class="added">新增：{{item.addedText}}</view>
+      <view wx:if="{{item.removedText}}" class="removed">移除：{{item.removedText}}</view>
+    </view>
+  </view>
+</view>

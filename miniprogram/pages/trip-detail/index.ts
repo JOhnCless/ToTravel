@@ -224,6 +224,18 @@ Page({
     wx.navigateTo({ url: `/pages/map/index?tripId=${encodeURIComponent(this.data.tripId)}` });
   },
 
+  openHistory() {
+    wx.navigateTo({
+      url: `/pages/trip-history/index?tripId=${encodeURIComponent(this.data.tripId)}`,
+    });
+  },
+
+  openTimeline() {
+    wx.navigateTo({
+      url: `/pages/timeline/index?tripId=${encodeURIComponent(this.data.tripId)}`,
+    });
+  },
+
   addCheckin() {
     const day = this.data.days[this.data.currentDayIndex];
     wx.navigateTo({

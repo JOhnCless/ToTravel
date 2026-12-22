@@ -288,6 +288,29 @@ describe('照片预签名、确认与发布', { skip: !testDatabaseUrl }, () => 
       published.json<Checkin>().photos.every((photo) => photo.status === 'uploaded' && photo.url),
     );
     assert.ok(!published.body.includes('objectKey'));
+    const photoAudits = await pool.query<{
+      before: { status: string; photoCount: number; uploadedPhotoCount: number };
+      after: { status: string; photoCount: number; uploadedPhotoCount: number };
+      request_id: string;
+    }>(
+      `SELECT before, after, request_id FROM audit_events
+       WHERE object_id = $1 AND action = 'photos_confirm' ORDER BY id`,
+      [checkin.id],
+    );
+    assert.equal(photoAudits.rowCount, 2);
+    assert.deepEqual(photoAudits.rows[0].before, {
+      status: 'draft',
+      photoCount: 2,
+      uploadedPhotoCount: 0,
+    });
+    assert.equal(photoAudits.rows[0].after.uploadedPhotoCount, 1);
+    assert.deepEqual(photoAudits.rows[1].before, {
+      status: 'draft',
+      photoCount: 2,
+      uploadedPhotoCount: 1,
+    });
+    assert.equal(photoAudits.rows[1].after.uploadedPhotoCount, 2);
+    assert.ok(photoAudits.rows.every((audit) => audit.request_id.length > 0));
     const replay = await request(
       'owner-token',
       'POST',
@@ -303,6 +326,89 @@ describe('照片预签名、确认与发布', { skip: !testDatabaseUrl }, () => 
     assert.equal(count.rows[0].count, 2);
     const list = await request('owner-token', 'GET', `/trips/${tripId}/checkins`);
     assert.equal(list.json<CheckinListPage>().data.length, 1);
+  });
+
+  it('photos_confirm 审计写入失败时回滚照片、打卡和审计变更', async () => {
+    const checkin = await createDraft();
+    const target = (await sign(checkin.id, 1)).json<{
+      data: { photoId: string; objectKey: string }[];
+    }>().data[0];
+    storage.objects.set(target.objectKey, { sizeBytes: 1024, mimeType: 'image/jpeg' });
+    const auditsBefore = await pool.query<{ count: number }>(
+      'SELECT count(*)::int AS count FROM audit_events WHERE object_id = $1',
+      [checkin.id],
+    );
+    try {
+      await pool.query(`
+        CREATE FUNCTION photo_routes_fail_photos_confirm_audit() RETURNS trigger
+        LANGUAGE plpgsql AS $$
+        BEGIN
+          RAISE EXCEPTION 'injected photos_confirm audit failure';
+        END;
+        $$;
+        CREATE TRIGGER photo_routes_fail_photos_confirm_audit
+          BEFORE INSERT ON audit_events FOR EACH ROW
+          WHEN (NEW.action = 'photos_confirm')
+          EXECUTE FUNCTION photo_routes_fail_photos_confirm_audit();
+      `);
+      const failed = await request(
+        'owner-token',
+        'POST',
+        `/checkins/${checkin.id}/photos/confirm`,
+        {
+          uploads: [
+            {
+              photoId: target.photoId,
+              objectKey: target.objectKey,
+              sizeBytes: 1024,
+              width: 1200,
+              height: 800,
+            },
+          ],
+        },
+        'confirm-audit-failure',
+      );
+      assert.equal(failed.statusCode, 500, failed.body);
+      assert.equal(failed.json().error.code, 'INTERNAL_ERROR');
+
+      const photo = await pool.query<{
+        status: string;
+        sizeBytes: number;
+        width: number | null;
+        height: number | null;
+      }>(
+        `SELECT status::text AS status, size_bytes::int AS "sizeBytes", width, height
+         FROM checkin_photos WHERE id = $1`,
+        [target.photoId],
+      );
+      assert.deepEqual(photo.rows[0], {
+        status: 'pending',
+        sizeBytes: 1024,
+        width: null,
+        height: null,
+      });
+      const state = await pool.query<{ status: string; version: number; unpublished: boolean }>(
+        `SELECT status::text AS status, version, published_at IS NULL AS unpublished
+         FROM checkins WHERE id = $1`,
+        [checkin.id],
+      );
+      assert.deepEqual(state.rows[0], { status: 'draft', version: 1, unpublished: true });
+      const auditsAfter = await pool.query<{ count: number; photosConfirm: number }>(
+        `SELECT count(*)::int AS count,
+                count(*) FILTER (WHERE action = 'photos_confirm')::int AS "photosConfirm"
+         FROM audit_events WHERE object_id = $1`,
+        [checkin.id],
+      );
+      assert.deepEqual(auditsAfter.rows[0], {
+        count: auditsBefore.rows[0].count,
+        photosConfirm: 0,
+      });
+    } finally {
+      await pool.query(`
+        DROP TRIGGER IF EXISTS photo_routes_fail_photos_confirm_audit ON audit_events;
+        DROP FUNCTION IF EXISTS photo_routes_fail_photos_confirm_audit();
+      `);
+    }
   });
 
   it('拒绝超过 9 张、桶路径注入和跨打卡照片确认', async () => {

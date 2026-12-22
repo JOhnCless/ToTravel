@@ -39,6 +39,9 @@
 .hero-link[disabled] {
   color: #91aaa4;
 }
+.map-button {
+  margin-top: 24rpx;
+}
 .hero-actions {
   margin-bottom: 32rpx;
 }

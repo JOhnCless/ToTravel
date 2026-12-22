@@ -77,7 +77,7 @@ export function registerTripRoutes(
       throw new AuthError('INVALID_REQUEST', '请求参数不正确', 400);
     }
     const user = requiredAuthContext(request).user;
-    return reply.code(201).send(await trips.createTrip(user.id, parsed.data));
+    return reply.code(201).send(await trips.createTrip(user.id, parsed.data, request.id));
   });
 
   app.get('/trips', { preHandler: authorize }, async (request, reply) => {
@@ -114,7 +114,7 @@ export function registerTripRoutes(
       throw new AuthError('INVALID_REQUEST', '请求参数不正确', 400);
     }
     const user = requiredAuthContext(request).user;
-    return reply.send(await trips.updateTrip(user.id, params.data.tripId, body.data));
+    return reply.send(await trips.updateTrip(user.id, params.data.tripId, body.data, request.id));
   });
 
   app.post('/trips/:tripId/archive', { preHandler: authorize }, async (request, reply) => {
@@ -125,7 +125,13 @@ export function registerTripRoutes(
     }
     const user = requiredAuthContext(request).user;
     return reply.send(
-      await trips.setArchived(user.id, params.data.tripId, body.data.archived, body.data.version),
+      await trips.setArchived(
+        user.id,
+        params.data.tripId,
+        body.data.archived,
+        body.data.version,
+        request.id,
+      ),
     );
   });
 
@@ -136,7 +142,7 @@ export function registerTripRoutes(
       throw new AuthError('INVALID_REQUEST', '请求参数不正确', 400);
     }
     const user = requiredAuthContext(request).user;
-    await trips.deleteTrip(user.id, params.data.tripId, body.data.version);
+    await trips.deleteTrip(user.id, params.data.tripId, body.data.version, request.id);
     return reply.code(204).send();
   });
 

@@ -70,9 +70,9 @@ export class TripService {
     };
   }
 
-  async createTrip(userId: string, input: TripInput): Promise<Trip> {
+  async createTrip(userId: string, input: TripInput, requestId?: string): Promise<Trip> {
     const validated = validateTripInput(input);
-    return this.toTrip(await this.trips.createTrip(userId, validated));
+    return this.toTrip(await this.trips.createTrip(userId, validated, requestId));
   }
 
   async listTrips(userId: string, input: ListTripsInput): Promise<TripListPage> {
@@ -103,6 +103,7 @@ export class TripService {
     userId: string,
     tripId: string,
     input: UpdateTripInput,
+    requestId?: string,
   ): Promise<TripUpdateResult> {
     if (!Number.isInteger(input.version) || input.version < 1) {
       throw new TripValidationError('版本号必须是正整数');
@@ -117,10 +118,15 @@ export class TripService {
       startDate: input.startDate ?? current.startDate,
       endDate: input.endDate ?? current.endDate,
     });
-    const result = await this.trips.updateTrip(userId, tripId, {
-      ...validated,
-      version: input.version,
-    });
+    const result = await this.trips.updateTrip(
+      userId,
+      tripId,
+      {
+        ...validated,
+        version: input.version,
+      },
+      requestId,
+    );
     if (result.status === 'not_found') {
       throw new TripError('NOT_FOUND', '旅行不存在或不可见', 404);
     }
@@ -143,11 +149,12 @@ export class TripService {
     tripId: string,
     archived: boolean,
     version: number,
+    requestId?: string,
   ): Promise<Trip> {
     if (!Number.isInteger(version) || version < 1) {
       throw new TripValidationError('版本号必须是正整数');
     }
-    const result = await this.trips.setArchived(userId, tripId, archived, version);
+    const result = await this.trips.setArchived(userId, tripId, archived, version, requestId);
     if (result.status === 'not_found') {
       throw new TripError('NOT_FOUND', '旅行不存在或不可见', 404);
     }
@@ -165,11 +172,16 @@ export class TripService {
     return this.toTrip(result.trip);
   }
 
-  async deleteTrip(userId: string, tripId: string, version: number): Promise<void> {
+  async deleteTrip(
+    userId: string,
+    tripId: string,
+    version: number,
+    requestId?: string,
+  ): Promise<void> {
     if (!Number.isInteger(version) || version < 1) {
       throw new TripValidationError('版本号必须是正整数');
     }
-    const result = await this.trips.deleteTrip(userId, tripId, version);
+    const result = await this.trips.deleteTrip(userId, tripId, version, requestId);
     if (result.status === 'not_found') {
       throw new TripError('NOT_FOUND', '旅行不存在或不可见', 404);
     }

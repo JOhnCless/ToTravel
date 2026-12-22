@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { ApiClient, SESSION_STORAGE_KEY, type StorageAdapter, type WxRequestOptions } from './api';
+import {
+  ApiClient,
+  ApiError,
+  SESSION_STORAGE_KEY,
+  type StorageAdapter,
+  type WxRequestOptions,
+} from './api';
 
 function harness(request: (options: WxRequestOptions) => void) {
   const values = new Map<string, unknown>([
@@ -83,7 +89,7 @@ describe('W04 打卡与照片 API', () => {
     assert.equal(JSON.stringify(requestOptions?.header).includes('secret-refresh'), false);
   });
 
-  it('直传 401 只返回原错误，不触发会话刷新', async () => {
+  it('直传网络失败只返回原错误，不触发会话刷新', async () => {
     const urls: string[] = [];
     const client = harness((options) => {
       urls.push(options.url);
@@ -92,6 +98,28 @@ describe('W04 打卡与照片 API', () => {
     await assert.rejects(
       client.uploadPhotoBinary('https://storage.test/signed', new ArrayBuffer(1), 'image/jpeg'),
       /网络连接失败/,
+    );
+    assert.deepEqual(urls, ['https://storage.test/signed']);
+  });
+
+  it('S3 直传 success 返回 401 时保留原 HTTP 错误且不刷新会话', async () => {
+    const urls: string[] = [];
+    const client = harness((options) => {
+      urls.push(options.url);
+      options.success({
+        statusCode: 401,
+        data: { error: { code: 'AccessDenied', message: '签名已过期' } },
+      });
+    });
+    await assert.rejects(
+      client.uploadPhotoBinary('https://storage.test/signed', new ArrayBuffer(1), 'image/jpeg'),
+      (error: unknown) => {
+        if (!(error instanceof ApiError)) throw error;
+        assert.equal(error.statusCode, 401);
+        assert.equal(error.code, 'AccessDenied');
+        assert.equal(error.message, '签名已过期');
+        return true;
+      },
     );
     assert.deepEqual(urls, ['https://storage.test/signed']);
   });

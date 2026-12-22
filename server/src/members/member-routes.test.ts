@@ -230,7 +230,7 @@ describe('邀请审批与成员权限', { skip: !testDatabaseUrl }, () => {
     );
     assert.deepEqual(
       audits.rows.map((row: { action: string }) => row.action),
-      ['add_member', 'approve'],
+      ['create', 'add_member', 'approve'],
     );
     assert.equal(JSON.stringify(audits.rows).includes(invitation.token), false);
     assert.equal(

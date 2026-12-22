@@ -1,0 +1,140 @@
+.timeline-state {
+  padding: 80rpx 24rpx;
+  color: #737b7a;
+  text-align: center;
+}
+.empty-timeline {
+  border: 1rpx dashed #cfd5d1;
+  border-radius: 24rpx;
+}
+.empty-title {
+  margin-bottom: 12rpx;
+  color: #374151;
+  font-size: 30rpx;
+  font-weight: 600;
+}
+.timeline-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20rpx;
+  margin-bottom: 24rpx;
+  padding: 22rpx 24rpx;
+  border-radius: 18rpx;
+  color: #8a4b20;
+  background: #fff8ed;
+  font-size: 24rpx;
+}
+.timeline-error button {
+  flex-shrink: 0;
+  padding: 8rpx 16rpx;
+  color: #0f766e;
+  background: #fff;
+  font-size: 23rpx;
+}
+.date-group {
+  margin-bottom: 34rpx;
+}
+.date-heading {
+  margin-bottom: 16rpx;
+  color: #263c38;
+  font-size: 31rpx;
+  font-weight: 700;
+}
+.timeline-entry {
+  display: flex;
+  align-items: stretch;
+}
+.entry-time {
+  width: 124rpx;
+  padding-top: 26rpx;
+  color: #53615f;
+  font-size: 22rpx;
+}
+.timeline-rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 34rpx;
+}
+.timeline-dot {
+  flex-shrink: 0;
+  width: 15rpx;
+  height: 15rpx;
+  margin-top: 33rpx;
+  border: 3rpx solid #f7f5f0;
+  border-radius: 50%;
+  background: #0f766e;
+  box-shadow: 0 0 0 2rpx #8ebbb3;
+}
+.timeline-line {
+  flex: 1;
+  width: 2rpx;
+  min-height: 150rpx;
+  background: #cfdad6;
+}
+.timeline-entry:last-child .timeline-line {
+  background: transparent;
+}
+.entry-card {
+  flex: 1;
+  min-width: 0;
+  margin-bottom: 20rpx;
+  padding: 24rpx;
+  overflow: hidden;
+  border: 1rpx solid #e7e3dc;
+  border-radius: 22rpx;
+  background: #fff;
+}
+.entry-cover,
+.cover-fallback {
+  width: 100%;
+  height: 220rpx;
+  margin-bottom: 18rpx;
+  border-radius: 16rpx;
+  background: #eef3f0;
+}
+.cover-fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #7a918b;
+  font-size: 23rpx;
+}
+.entry-kind {
+  color: #0f766e;
+  font-size: 22rpx;
+}
+.entry-rating {
+  color: #b45309;
+}
+.entry-title {
+  margin-top: 8rpx;
+  color: #263c38;
+  font-size: 30rpx;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.entry-place,
+.entry-note {
+  margin-top: 10rpx;
+  color: #687572;
+  font-size: 23rpx;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.edit-hint {
+  margin-top: 16rpx;
+  color: #0f766e;
+  font-size: 22rpx;
+  text-align: right;
+}
+.load-more {
+  margin-top: 26rpx;
+}
+.timeline-end {
+  padding: 28rpx;
+  color: #8b918f;
+  font-size: 22rpx;
+  text-align: center;
+}

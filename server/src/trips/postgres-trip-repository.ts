@@ -83,10 +83,49 @@ async function inTransaction<T>(
   }
 }
 
+function tripSummary(trip: TripRecord): Record<string, unknown> {
+  return {
+    name: trip.name,
+    destinationName: trip.destinationName,
+    startDate: trip.startDate,
+    endDate: trip.endDate,
+    archivedAt: trip.archivedAt,
+    version: trip.version,
+  };
+}
+
+async function auditTrip(
+  client: PoolClient,
+  actorId: string,
+  action: 'create' | 'update' | 'archive' | 'unarchive' | 'delete',
+  trip: TripRecord,
+  before: Record<string, unknown> | null,
+  after: Record<string, unknown> | null,
+  requestId?: string,
+): Promise<void> {
+  await client.query(
+    `INSERT INTO audit_events (
+       trip_id, actor_user_id, actor_display, action, object_type, object_id,
+       before, after, request_id
+     )
+     SELECT $1, $2, jsonb_build_object('nickname', nickname, 'avatarUrl', avatar_url),
+            $3, 'trip', $1, $4::jsonb, $5::jsonb, $6
+     FROM users WHERE id = $2`,
+    [
+      trip.id,
+      actorId,
+      action,
+      before ? JSON.stringify(before) : null,
+      after ? JSON.stringify(after) : null,
+      requestId ?? null,
+    ],
+  );
+}
+
 export class PostgresTripRepository implements TripRepository {
   constructor(private readonly pool: Pool) {}
 
-  async createTrip(ownerId: string, input: TripInput): Promise<TripRecord> {
+  async createTrip(ownerId: string, input: TripInput, requestId?: string): Promise<TripRecord> {
     return inTransaction(this.pool, async (client) => {
       const created = await client.query<TripRow>(
         `INSERT INTO trips (name, destination_name, start_date, end_date, created_by)
@@ -107,7 +146,9 @@ export class PostgresTripRepository implements TripRepository {
          SELECT $1, day FROM unnest($2::date[]) AS days(day)`,
         [trip.id, listTripDates(input.startDate, input.endDate)],
       );
-      return toTripRecord(trip);
+      const record = toTripRecord(trip);
+      await auditTrip(client, ownerId, 'create', record, null, tripSummary(record), requestId);
+      return record;
     });
   }
 
@@ -213,6 +254,7 @@ export class PostgresTripRepository implements TripRepository {
     userId: string,
     tripId: string,
     input: TripInput & { version: number },
+    requestId?: string,
   ): Promise<UpdateTripRecordResult> {
     return inTransaction(this.pool, async (client) => {
       const existing = await client.query<TripRow>(
@@ -254,9 +296,20 @@ export class PostgresTripRepository implements TripRepository {
          ORDER BY trip_date`,
         [tripId, input.startDate, input.endDate],
       );
+      const currentRecord = toTripRecord(current);
+      const updatedRecord = toTripRecord(updated.rows[0]);
+      await auditTrip(
+        client,
+        userId,
+        'update',
+        updatedRecord,
+        tripSummary(currentRecord),
+        tripSummary(updatedRecord),
+        requestId,
+      );
       return {
         status: 'updated',
-        trip: toTripRecord(updated.rows[0]),
+        trip: updatedRecord,
         outOfRangeDays: outOfRange.rows.map((row) => row.trip_date),
       };
     });
@@ -267,6 +320,7 @@ export class PostgresTripRepository implements TripRepository {
     tripId: string,
     archived: boolean,
     version: number,
+    requestId?: string,
   ): Promise<ArchiveTripRecordResult> {
     return inTransaction(this.pool, async (client) => {
       const existing = await client.query<TripRow & { role: string }>(
@@ -304,7 +358,18 @@ export class PostgresTripRepository implements TripRepository {
                    created_at, updated_at`,
         [tripId, userId, archived],
       );
-      return { status: 'updated', trip: toTripRecord(updated.rows[0]) };
+      const currentRecord = toTripRecord(current);
+      const updatedRecord = toTripRecord(updated.rows[0]);
+      await auditTrip(
+        client,
+        userId,
+        archived ? 'archive' : 'unarchive',
+        updatedRecord,
+        tripSummary(currentRecord),
+        tripSummary(updatedRecord),
+        requestId,
+      );
+      return { status: 'updated', trip: updatedRecord };
     });
   }
 
@@ -312,6 +377,7 @@ export class PostgresTripRepository implements TripRepository {
     userId: string,
     tripId: string,
     version: number,
+    requestId?: string,
   ): Promise<DeleteTripRecordResult> {
     return inTransaction(this.pool, async (client) => {
       const existing = await client.query<TripRow & { role: string }>(
@@ -370,6 +436,16 @@ export class PostgresTripRepository implements TripRepository {
          WHERE c.trip_id = $1 AND p.checkin_id = c.id
            AND c.deleted_with_trip_at = c.deleted_at AND p.deleted_at IS NULL`,
         [tripId],
+      );
+      const currentRecord = toTripRecord(current);
+      await auditTrip(
+        client,
+        userId,
+        'delete',
+        currentRecord,
+        tripSummary(currentRecord),
+        { deleted: true },
+        requestId,
       );
       return { status: 'deleted' };
     });

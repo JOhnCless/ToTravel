@@ -333,3 +333,61 @@ describe('W03 小程序 API 方法', () => {
     });
   });
 });
+
+describe('W05 历史与时间线 API', () => {
+  it('历史编码游标、上限和对象筛选，响应保持服务端结构', async () => {
+    const requests: WxRequestOptions[] = [];
+    const response = {
+      data: [
+        {
+          id: '9007199254740993',
+          action: 'update',
+          object: { type: 'activity', id: 'a1' },
+          actor: null,
+          requestId: null,
+          createdAt: '2027-01-01T00:00:00.000Z',
+          before: { title: '旧' },
+          after: { title: '新' },
+        },
+      ],
+      page: { nextCursor: null, hasMore: false },
+    };
+    const { client } = createHarness((options) => {
+      requests.push(options);
+      success(options, response);
+    });
+    const result = await client.listTripHistory('trip/1', {
+      cursor: 'cursor/+value=',
+      limit: 50,
+      objectType: 'activity',
+      objectId: 'activity/1',
+    });
+    assert.equal(
+      requests[0].url,
+      'http://api.test/trips/trip%2F1/history?limit=50&cursor=cursor%2F%2Bvalue%3D&objectType=activity&objectId=activity%2F1',
+    );
+    assert.equal(result.data[0].id, '9007199254740993');
+    assert.equal(result, response);
+  });
+
+  it('时间线使用日期范围和游标，不改写或生成记录', async () => {
+    const requests: WxRequestOptions[] = [];
+    const response = { data: [], page: { nextCursor: null, hasMore: false } };
+    const { client } = createHarness((options) => {
+      requests.push(options);
+      success(options, response);
+    });
+    await client.getTimeline('trip/1');
+    await client.getTimeline('trip/1', {
+      from: '2027-01-01',
+      to: '2027-01-31',
+      cursor: 'next/+',
+      limit: 20,
+    });
+    assert.equal(requests[0].url, 'http://api.test/trips/trip%2F1/timeline?limit=20');
+    assert.equal(
+      requests[1].url,
+      'http://api.test/trips/trip%2F1/timeline?limit=20&from=2027-01-01&to=2027-01-31&cursor=next%2F%2B',
+    );
+  });
+});

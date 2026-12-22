@@ -1,0 +1,36 @@
+<view class="page">
+  <view class="page-header">
+    <view class="eyebrow">CHANGE HISTORY</view>
+    <view class="page-title">{{objectType ? '内容历史' : '旅行历史'}}</view>
+    <view class="page-subtitle">仅展示已记录的关键变化；空值与未记录字段会明确区分。</view>
+  </view>
+
+  <view wx:if="{{loading && events.length === 0}}" class="history-state">正在加载历史…</view>
+  <view wx:if="{{errorMessage}}" class="history-error" role="alert">
+    <view>{{errorMessage}}</view>
+    <button disabled="{{loading || loadingMore}}" bindtap="retry">重试</button>
+  </view>
+
+  <view wx:if="{{!loading && !errorMessage && events.length === 0}}" class="history-state empty-history">
+    <view class="empty-title">还没有历史记录</view>
+    <view>新增或修改内容后，可在这里回看变化。</view>
+  </view>
+
+  <view wx:for="{{events}}" wx:key="id" class="history-event">
+    <view class="event-heading">
+      <view>
+        <text class="event-action">{{item.actionLabel}}</text>
+        <text class="event-object">{{item.objectLabel}}</text>
+      </view>
+      <view class="event-time">{{item.timeLabel}}</view>
+    </view>
+    <view class="event-actor">操作者：{{item.actorLabel}}</view>
+    <field-diff wx:if="{{item.fields.length > 0}}" rows="{{item.fields}}" mode="history" />
+    <view wx:else class="event-no-fields">该操作没有可展示的字段差异</view>
+  </view>
+
+  <button wx:if="{{hasMore && events.length > 0}}" class="secondary-button load-more" loading="{{loadingMore}}" disabled="{{loadingMore}}" bindtap="loadMore">
+    {{loadingMore ? '正在加载…' : '加载更多'}}
+  </button>
+  <view wx:if="{{!hasMore && events.length > 0}}" class="history-end">已显示全部历史</view>
+</view>

@@ -706,6 +706,7 @@ export class PostgresCheckinRepository implements CheckinRepository {
       );
     }
     const confirmed = new Set(uploads.map((upload) => upload.photoId));
+    const previousUploadedCount = photos.rows.filter((photo) => photo.status === 'uploaded').length;
     const uploadedCount = photos.rows.filter(
       (photo) => photo.status === 'uploaded' || confirmed.has(photo.id),
     ).length;
@@ -727,10 +728,12 @@ export class PostgresCheckinRepository implements CheckinRepository {
        )
        SELECT c.trip_id, $2, jsonb_build_object('nickname', nickname, 'avatarUrl', avatar_url),
               'photos_confirm', 'checkin', c.id,
-              jsonb_build_object('status', $4::text),
               jsonb_build_object(
-                'status', $5::text, 'photoIds', $6::jsonb,
-                'photoCount', $7::int, 'uploadedPhotoCount', $8::int
+                'status', $4::text, 'photoCount', $5::int, 'uploadedPhotoCount', $6::int
+              ),
+              jsonb_build_object(
+                'status', $7::text, 'photoIds', $8::jsonb,
+                'photoCount', $9::int, 'uploadedPhotoCount', $10::int
               ), $3
        FROM checkins c JOIN users u ON u.id = $2 WHERE c.id = $1`,
       [
@@ -738,6 +741,8 @@ export class PostgresCheckinRepository implements CheckinRepository {
         userId,
         requestId,
         checkinState.status,
+        photos.rows.length,
+        previousUploadedCount,
         status,
         JSON.stringify(uploads.map((upload) => upload.photoId)),
         photos.rows.length,

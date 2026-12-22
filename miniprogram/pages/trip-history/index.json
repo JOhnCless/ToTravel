@@ -1,0 +1,6 @@
+{
+  "navigationBarTitleText": "旅行历史",
+  "usingComponents": {
+    "field-diff": "/components/field-diff/index"
+  }
+}

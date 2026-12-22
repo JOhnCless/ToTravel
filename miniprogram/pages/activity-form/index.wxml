@@ -6,28 +6,33 @@
   </view>
 
   <view wx:if="{{errorMessage}}" class="form-error" role="alert">{{errorMessage}}</view>
-  <view wx:if="{{showConflict}}" class="conflict-actions">
-    <button class="secondary-button" bindtap="viewLatest">查看最新内容</button>
-    <button class="text-action" bindtap="keepEditing">继续保留我的输入</button>
+  <view wx:if="{{showConflict}}" class="conflict-panel">
+    <view class="conflict-title">我的输入与最新内容</view>
+    <field-diff rows="{{conflictRows}}" mode="conflict" />
+    <view class="conflict-actions">
+      <button class="secondary-button" loading="{{latestLoading}}" disabled="{{latestLoading}}" bindtap="viewLatest">查看最新内容</button>
+      <button class="text-action" bindtap="keepEditing">继续保留我的输入</button>
+    </view>
   </view>
+  <button wx:if="{{hasConflictSnapshot && !showConflict}}" class="text-action review-conflict" bindtap="reviewConflict">回看本次冲突差异</button>
 
   <view class="card form-card">
     <view class="field-label">活动名称 *</view>
-    <input class="field-input" value="{{title}}" maxlength="120" placeholder="例如：西湖散步" data-field="title" bindinput="onInput" />
+    <input class="field-input" value="{{title}}" maxlength="120" placeholder="例如：西湖散步" data-field="title" bindinput="onInput" disabled="{{loading}}" />
 
     <view class="field-label">备注</view>
-    <textarea class="field-textarea" value="{{note}}" maxlength="2000" placeholder="集合点、预约信息等" data-field="note" bindinput="onInput" />
+    <textarea class="field-textarea" value="{{note}}" maxlength="2000" placeholder="集合点、预约信息等" data-field="note" bindinput="onInput" disabled="{{loading}}" />
 
     <view class="time-grid">
       <view>
         <view class="field-label">开始时间</view>
-        <picker mode="time" value="{{startTime}}" data-field="startTime" bindchange="onTimeChange">
+        <picker mode="time" value="{{startTime}}" data-field="startTime" bindchange="onTimeChange" disabled="{{loading}}">
           <view class="time-value">{{startTime || '选择时间'}}</view>
         </picker>
       </view>
       <view>
         <view class="field-label">结束时间</view>
-        <picker mode="time" value="{{endTime}}" data-field="endTime" bindchange="onTimeChange">
+        <picker mode="time" value="{{endTime}}" data-field="endTime" bindchange="onTimeChange" disabled="{{loading}}">
           <view class="time-value">{{endTime || '选择时间'}}</view>
         </picker>
       </view>
@@ -36,12 +41,13 @@
     <view class="field-label">地点</view>
     <view wx:if="{{placeName}}" class="selected-place">
       <view>{{placeName}}</view>
-      <button class="text-action" bindtap="clearPlace">移除地点</button>
+      <button class="text-action" disabled="{{loading}}" bindtap="clearPlace">移除地点</button>
     </view>
-    <button class="secondary-button place-button" bindtap="choosePlace">{{placeId ? '更换地点' : '搜索或手动选点'}}</button>
+    <button class="secondary-button place-button" disabled="{{loading}}" bindtap="choosePlace">{{placeId ? '更换地点' : '搜索或手动选点'}}</button>
   </view>
 
-  <button class="primary-button save-button" loading="{{saving}}" disabled="{{saving || loading}}" bindtap="save">
+  <button class="primary-button save-button" loading="{{saving}}" disabled="{{saving || loading || latestLoading}}" bindtap="save">
     {{saving ? '正在保存…' : '保存活动'}}
   </button>
+  <button wx:if="{{activityId}}" class="secondary-button history-button" bindtap="openHistory">查看活动历史</button>
 </view>

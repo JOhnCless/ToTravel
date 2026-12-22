@@ -52,8 +52,21 @@
   background: #fff8ed;
   font-size: 24rpx;
 }
-.conflict-actions {
+.conflict-panel {
   margin-bottom: 20rpx;
+}
+.conflict-title {
+  margin-bottom: 12rpx;
+  color: #8a4b20;
+  font-size: 25rpx;
+  font-weight: 600;
+}
+.conflict-actions {
+  margin-top: 16rpx;
+}
+.review-conflict,
+.history-button {
+  margin-top: 20rpx;
 }
 .text-action {
   padding: 10rpx;

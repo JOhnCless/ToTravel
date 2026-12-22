@@ -15,6 +15,7 @@ import {
   submitCheckinPhotos,
   type CheckinPhotoItem,
 } from '../../services/checkin-submit';
+import { buildConflictDiffs, type FieldDiffItem } from '../../services/history-view';
 import {
   compressPhoto,
   MAX_PHOTOS,
@@ -68,12 +69,17 @@ Page({
     companionMembershipIds: [] as string[],
     version: 0,
     loading: false,
+    latestLoading: false,
     saving: false,
     errorMessage: '',
     showConflict: false,
+    hasConflictSnapshot: false,
+    conflictRows: [] as FieldDiffItem[],
   },
 
   restoredDraft: false,
+  initialLoadSnapshot: null as string | null,
+  conflictSnapshot: null as { local: Record<string, unknown>; current: unknown } | null,
 
   onLoad(options: Record<string, string | undefined>) {
     const tripId = options.tripId || '';
@@ -113,6 +119,7 @@ Page({
         ),
       });
     }
+    this.initialLoadSnapshot = this.captureLatestSnapshot();
     void this.loadReferences();
   },
 
@@ -153,10 +160,11 @@ Page({
         activityIndex,
       });
     } catch (error) {
-      if (error instanceof ApiError && error.statusCode === 401) {
-        wx.switchTab({ url: '/pages/profile/index' });
-        return;
-      }
+      const shouldPersist =
+        this.restoredDraft ||
+        (this.initialLoadSnapshot !== null &&
+          this.initialLoadSnapshot !== this.captureLatestSnapshot());
+      if (this.handleUnauthorized(error, undefined, shouldPersist)) return;
       this.setData({ errorMessage: errorMessage(error) });
     } finally {
       this.setData({ loading: false });
@@ -338,10 +346,11 @@ Page({
   },
 
   async removePhoto(event: WechatMiniprogram.TouchEvent) {
-    if (this.data.saving) return;
+    if (this.data.saving || this.data.latestLoading) return;
     const localId = String(event.currentTarget.dataset.localId);
     const photo = this.data.photos.find((item) => item.localId === localId);
     if (!photo) return;
+    const submittedSnapshot = this.captureLocalSnapshot();
     try {
       if (this.data.checkinId && photo.target?.photoId) {
         const current = await apiClient.deleteCheckinPhoto(photo.target.photoId, this.data.version);
@@ -350,11 +359,49 @@ Page({
       this.setData({ photos: this.data.photos.filter((item) => item.localId !== localId) });
       this.persistDraft();
     } catch (error) {
-      this.setData({
-        errorMessage: errorMessage(error),
-        showConflict: error instanceof ApiError && error.statusCode === 409,
-      });
+      if (this.handleUnauthorized(error)) return;
+      this.persistDraft();
+      if (
+        !this.applyConflict(
+          error,
+          submittedSnapshot,
+          '打卡照片已被他人修改。本地照片和输入仍保留，请主动查看最新内容。',
+        )
+      ) {
+        this.setData({ errorMessage: errorMessage(error), showConflict: false });
+      }
     }
+  },
+
+  captureLocalSnapshot(input?: CheckinInput): Record<string, unknown> {
+    const value = input ?? this.buildInput();
+    return {
+      ...value,
+      companionMembershipIds: [...(value.companionMembershipIds ?? [])],
+      photoCount: this.data.photos.length,
+      uploadedPhotoCount: this.data.photos.filter((photo) => photo.status === 'uploaded').length,
+    };
+  },
+
+  captureLatestSnapshot(): string {
+    return JSON.stringify({
+      ...this.captureLocalSnapshot(),
+      title: this.data.title,
+      note: this.data.note,
+      photos: this.data.photos,
+    });
+  },
+
+  applyConflict(error: unknown, local: Record<string, unknown>, message: string): boolean {
+    if (!(error instanceof ApiError) || error.code !== 'VERSION_CONFLICT') return false;
+    this.conflictSnapshot = { local, current: error.current };
+    this.setData({
+      errorMessage: message,
+      showConflict: true,
+      hasConflictSnapshot: true,
+      conflictRows: buildConflictDiffs('checkin', local, error.current),
+    });
+    return true;
   },
 
   buildInput(): CheckinInput {
@@ -388,8 +435,15 @@ Page({
     });
   },
 
+  handleUnauthorized(error: unknown, input?: CheckinInput, persist = true): boolean {
+    if (!(error instanceof ApiError) || error.statusCode !== 401) return false;
+    if (persist) this.persistDraft(input);
+    wx.switchTab({ url: '/pages/profile/index' });
+    return true;
+  },
+
   async save() {
-    if (this.data.saving || this.data.loading) return;
+    if (this.data.saving || this.data.loading || this.data.latestLoading) return;
     if (!this.data.title.trim() || !this.data.placeId) {
       this.setData({ errorMessage: '请填写打卡名称并选择真实地点' });
       return;
@@ -402,8 +456,9 @@ Page({
       this.setData({ errorMessage: '图片仍在处理，请稍后提交' });
       return;
     }
-    this.setData({ saving: true, errorMessage: '', showConflict: false });
     const input = this.buildInput();
+    const submittedSnapshot = this.captureLocalSnapshot(input);
+    this.setData({ saving: true, errorMessage: '', showConflict: false });
     try {
       let checkin: Checkin;
       if (this.data.checkinId) {
@@ -458,41 +513,67 @@ Page({
         return;
       }
       drafts.clear(this.data.tripId, this.data.checkinId);
+      this.conflictSnapshot = null;
+      this.setData({ hasConflictSnapshot: false, conflictRows: [] });
       wx.showToast({ title: '已保存', icon: 'success' });
       setTimeout(() => wx.navigateBack(), 250);
     } catch (error) {
-      if (error instanceof ApiError && error.statusCode === 401) {
-        this.persistDraft(input);
-        wx.switchTab({ url: '/pages/profile/index' });
-        return;
-      }
+      if (this.handleUnauthorized(error, input)) return;
       this.persistDraft(input);
-      this.setData({
-        errorMessage:
-          error instanceof ApiError && error.statusCode === 409
-            ? '打卡已被他人修改。你的输入仍保留，请主动查看最新内容。'
-            : errorMessage(error),
-        showConflict: error instanceof ApiError && error.statusCode === 409,
-      });
+      if (
+        !this.applyConflict(
+          error,
+          submittedSnapshot,
+          '打卡已被他人修改。你的输入仍保留，请主动查看最新内容。',
+        )
+      ) {
+        this.setData({ errorMessage: errorMessage(error), showConflict: false });
+      }
     } finally {
       this.setData({ saving: false });
     }
   },
 
   async viewLatest() {
-    if (!this.data.checkinId) return;
+    if (!this.data.checkinId || this.data.latestLoading) return;
+    const checkinId = this.data.checkinId;
+    const snapshot = this.captureLatestSnapshot();
+    this.setData({ latestLoading: true, errorMessage: '' });
     try {
-      const latest = await apiClient.getCheckin(this.data.checkinId);
+      const latest = await apiClient.getCheckin(checkinId);
+      if (checkinId !== this.data.checkinId || snapshot !== this.captureLatestSnapshot()) {
+        this.persistDraft();
+        this.setData({ errorMessage: '查看最新期间内容已修改，未覆盖你的输入' });
+        return;
+      }
       this.restoredDraft = false;
       this.fillCheckin(latest);
       this.setData({ showConflict: false, errorMessage: '' });
     } catch (error) {
+      if (this.handleUnauthorized(error)) return;
       this.setData({ errorMessage: errorMessage(error) });
+    } finally {
+      this.setData({ latestLoading: false });
     }
   },
 
+  keepEditing() {
+    this.setData({ showConflict: false });
+  },
+
+  reviewConflict() {
+    if (this.conflictSnapshot) this.setData({ showConflict: true });
+  },
+
+  openHistory() {
+    if (!this.data.tripId || !this.data.checkinId) return;
+    wx.navigateTo({
+      url: `/pages/trip-history/index?tripId=${encodeURIComponent(this.data.tripId)}&objectType=checkin&objectId=${encodeURIComponent(this.data.checkinId)}`,
+    });
+  },
+
   deleteCheckin() {
-    if (!this.data.checkinId || this.data.saving) return;
+    if (!this.data.checkinId || this.data.saving || this.data.latestLoading) return;
     wx.showModal({
       title: '删除打卡',
       content: `确定删除“${this.data.title}”？删除后将进入回收站。`,
@@ -504,20 +585,25 @@ Page({
   },
 
   async confirmDelete() {
-    this.setData({ saving: true, errorMessage: '' });
+    if (this.data.saving || this.data.latestLoading) return;
+    const submittedSnapshot = this.captureLocalSnapshot();
+    this.setData({ saving: true, errorMessage: '', showConflict: false });
     try {
       await apiClient.deleteCheckin(this.data.checkinId, this.data.version);
       drafts.clear(this.data.tripId, this.data.checkinId);
       wx.showToast({ title: '已删除', icon: 'success' });
       setTimeout(() => wx.navigateBack(), 250);
     } catch (error) {
-      this.setData({
-        errorMessage:
-          error instanceof ApiError && error.statusCode === 409
-            ? '打卡已被修改，请先查看最新内容再删除'
-            : errorMessage(error),
-        showConflict: error instanceof ApiError && error.statusCode === 409,
-      });
+      if (this.handleUnauthorized(error)) return;
+      if (
+        !this.applyConflict(
+          error,
+          submittedSnapshot,
+          '打卡已被修改，请比较差异并主动查看最新内容后再决定是否删除',
+        )
+      ) {
+        this.setData({ errorMessage: errorMessage(error), showConflict: false });
+      }
     } finally {
       this.setData({ saving: false });
     }

@@ -26,10 +26,12 @@ const context: AuthContext = {
 describe('创建旅行接口', () => {
   let app: FastifyInstance;
   let createCalls = 0;
+  let createRequestIds: (string | undefined)[] = [];
 
   const repository: TripRepository = {
-    async createTrip(ownerId, input) {
+    async createTrip(ownerId, input, requestId) {
       createCalls += 1;
+      createRequestIds.push(requestId);
       return {
         id: '987f7f73-b572-4d56-a0e0-f93ac0f46820',
         ...input,
@@ -84,6 +86,7 @@ describe('创建旅行接口', () => {
 
   beforeEach(() => {
     createCalls = 0;
+    createRequestIds = [];
   });
 
   after(async () => {
@@ -118,6 +121,8 @@ describe('创建旅行接口', () => {
       updatedAt: '2026-12-20T09:00:00.000Z',
     });
     assert.equal(createCalls, 1);
+    assert.equal(typeof createRequestIds[0], 'string');
+    assert.ok(createRequestIds[0]);
   });
 
   it('空名称和非法日期统一返回 400', async () => {

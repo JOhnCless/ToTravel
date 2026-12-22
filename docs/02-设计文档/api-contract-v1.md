@@ -179,14 +179,18 @@ Idempotency-Key: <端点要求的幂等键>
 
 ## 9. 历史、回收站与回顾
 
-| 方法与路径                                             | 请求者 | 返回                                                           |
-| ------------------------------------------------------ | ------ | -------------------------------------------------------------- |
-| `GET /trips/:tripId/history?cursor=&limit=`            | 成员   | 操作者快照、动作、对象、白名单前后值和时间                     |
-| `GET /trips/:tripId/trash?cursor=&limit=`              | 所有者 | 服务端聚合的活动与打卡，包含删除者和清理时间                   |
-| `POST /trash/:objectType/:objectId/restore`            | 所有者 | 恢复对象及必要关联；`objectType` 仅 `activity/checkin`         |
-| `GET /trips/:tripId/timeline?from=&to=&cursor=&limit=` | 成员   | 按日期分组的活动和打卡                                         |
-| `GET /trips/:tripId/map`                               | 成员   | W4 已实现活动／已发布打卡标记；W6 增加仅由打卡点组成的有序连线 |
-| `GET /trips/:tripId/stats`                             | 成员   | `days, cities, places, checkins, photos, foodCheckins`         |
+| 方法与路径                                                        | 请求者 | 返回                                                           |
+| ----------------------------------------------------------------- | ------ | -------------------------------------------------------------- |
+| `GET /trips/:tripId/history?cursor=&limit=&objectType=&objectId=` | 成员   | 操作者快照、动作、对象、请求 ID、白名单前后值和时间            |
+| `GET /trips/:tripId/trash?cursor=&limit=`                         | 所有者 | 服务端聚合的活动与打卡，包含删除者和清理时间                   |
+| `POST /trash/:objectType/:objectId/restore`                       | 所有者 | 恢复对象及必要关联；`objectType` 仅 `activity/checkin`         |
+| `GET /trips/:tripId/timeline?from=&to=&cursor=&limit=`            | 成员   | 扁平的活动和打卡条目；小程序按 `occurredOn` 分组               |
+| `GET /trips/:tripId/map`                                          | 成员   | W4 已实现活动／已发布打卡标记；W6 增加仅由打卡点组成的有序连线 |
+| `GET /trips/:tripId/stats`                                        | 成员   | `days, cities, places, checkins, photos, foodCheckins`         |
+
+历史和时间线均使用 `{ data, page: { nextCursor, hasMore } }`，默认 `limit=20`、范围 1–50，且每次请求重新校验当前有效成员和未删除旅行。历史按 `(createdAt,id)` 倒序稳定分页；`objectType/objectId` 必须成对出现，单对象仅支持 `activity/checkin`，打卡照片事件归入 `checkin`，软删除对象的历史仍保留。历史游标绑定用户、旅行和对象筛选，响应重新投影白名单，不透出对象键、token、EXIF、原始外部响应或版本号噪音。
+
+时间线的 `from/to` 是包含边界的合法 `YYYY-MM-DD`，只组合未删除活动和已发布打卡。条目按业务日期、本地时间（未知置后）、来源（活动先于打卡）、活动 `sortOrder`（空置后）、对象 ID 升序稳定分页；游标绑定用户、旅行、日期范围和完整排序键。活动日期来自行程日，打卡日期来自 `occurredOn`；小程序合并跨页的相同日期，不生成空日期。封面仅取未删除 `uploaded` 照片并签发短时 URL，签名或加载失败降级为无封面，不影响其他条目。
 
 W4 地图输出 `{ data: markers[] }`，每个标记包含 `source: activity/checkin`、对象和地点摘要以及 GCJ-02 坐标；只包含当前旅行未删除活动和已发布打卡，无关联地点的活动不返回标记，当前响应不包含连线。W6 才增加打卡连线，顺序与 `occurredAt, id` 一致，未打卡活动不得参与连线。统计只计未删除内容，照片仅计 `uploaded`。
 

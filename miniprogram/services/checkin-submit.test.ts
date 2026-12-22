@@ -163,6 +163,108 @@ describe('打卡照片弱网续传', () => {
     assert.equal(result.photos[1].status, 'failed');
     assert.equal(result.photos[1].target?.photoId, 'remote-bad');
   });
+
+  it('照片确认 409 直接交给表单处理，不吞掉 current 或自动重试', async () => {
+    let confirmCalls = 0;
+    const current = { ...checkin(), version: 8, title: '最新内容' };
+    await assert.rejects(
+      submitCheckinPhotos(checkin(), [{ ...photo('one'), target: target('one') }], {
+        sign: async () => [target('one')],
+        upload: async () => undefined,
+        confirm: async () => {
+          confirmCalls += 1;
+          throw new ApiError('VERSION_CONFLICT', '冲突', 409, undefined, current);
+        },
+        read: async () => new ArrayBuffer(10),
+        sleep: async () => undefined,
+        changed: () => undefined,
+      }),
+      (error: unknown) => {
+        if (!(error instanceof ApiError)) throw error;
+        assert.equal(error.statusCode, 409);
+        assert.equal(error.current, current);
+        return true;
+      },
+    );
+    assert.equal(confirmCalls, 1);
+  });
+
+  it('照片确认的非版本 409 作为普通失败保留照片，不进入冲突通道', async () => {
+    let confirmCalls = 0;
+    const result = await submitCheckinPhotos(
+      checkin(),
+      [{ ...photo('one'), target: target('one') }],
+      {
+        sign: async () => [target('one')],
+        upload: async () => undefined,
+        confirm: async () => {
+          confirmCalls += 1;
+          throw new ApiError(
+            'IDEMPOTENCY_KEY_REUSED',
+            '幂等键已复用',
+            409,
+            undefined,
+            checkin([], 'published'),
+          );
+        },
+        read: async () => new ArrayBuffer(10),
+        sleep: async () => undefined,
+        changed: () => undefined,
+      },
+    );
+    assert.equal(confirmCalls, 1);
+    assert.equal(result.failures.length, 1);
+    assert.equal(result.photos[0].status, 'failed');
+    assert.equal(result.photos[0].errorMessage, '幂等键已复用');
+    assert.equal(result.checkin.status, 'draft');
+  });
+
+  it('S3 PUT 401 保留照片为可重试失败，不确认也不进入登录通道', async () => {
+    let confirmCalls = 0;
+    const result = await submitCheckinPhotos(
+      checkin(),
+      [{ ...photo('one'), target: target('one') }],
+      {
+        sign: async () => [target('one')],
+        upload: async () => {
+          throw new ApiError('AccessDenied', '签名已过期', 401);
+        },
+        confirm: async () => {
+          confirmCalls += 1;
+          return checkin();
+        },
+        read: async () => new ArrayBuffer(10),
+        sleep: async () => undefined,
+        changed: () => undefined,
+      },
+    );
+    assert.equal(confirmCalls, 0);
+    assert.equal(result.failures.length, 1);
+    assert.equal(result.photos[0].status, 'failed');
+    assert.equal(result.photos[0].path, 'one.jpg');
+    assert.equal(result.photos[0].target?.photoId, 'remote-one');
+    assert.equal(result.photos[0].errorMessage, '签名已过期');
+  });
+
+  it('照片确认 API 最终 401 直接交给表单保存草稿并跳登录', async () => {
+    await assert.rejects(
+      submitCheckinPhotos(checkin(), [{ ...photo('one'), target: target('one') }], {
+        sign: async () => [target('one')],
+        upload: async () => undefined,
+        confirm: async () => {
+          throw new ApiError('UNAUTHORIZED', '未登录', 401);
+        },
+        read: async () => new ArrayBuffer(10),
+        sleep: async () => undefined,
+        changed: () => undefined,
+      }),
+      (error: unknown) => {
+        if (!(error instanceof ApiError)) throw error;
+        assert.equal(error.statusCode, 401);
+        return true;
+      },
+    );
+  });
 });
 
 describe('打卡草稿持久化', () => {

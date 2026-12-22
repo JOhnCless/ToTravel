@@ -14,13 +14,15 @@
       <view class="trip-members">共 {{trip.dayCount}} 天行程</view>
       <view class="hero-links">
         <button class="hero-link" bindtap="openMembers">成员与邀请</button>
+        <button class="hero-link" bindtap="openHistory">旅行历史</button>
         <button class="hero-link" bindtap="editTrip">编辑基础信息</button>
         <button wx:if="{{isOwner}}" class="hero-link" disabled="{{archiving}}" bindtap="toggleArchive">{{archiving ? '处理中…' : (trip.archivedAt ? '取消归档' : '归档旅行')}}</button>
       </view>
     </view>
 
+    <button class="secondary-button map-button" bindtap="openMap">查看旅行地图</button>
     <view class="button-row hero-actions">
-      <button class="secondary-button" bindtap="openMap">查看旅行地图</button>
+      <button class="secondary-button" bindtap="openTimeline">旅行时间线</button>
       <button class="primary-button" bindtap="addCheckin">＋ 记录打卡</button>
     </view>
 

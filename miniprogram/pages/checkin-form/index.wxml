@@ -7,8 +7,16 @@
 
   <view wx:if="{{errorMessage}}" class="form-error" role="alert">
     <view>{{errorMessage}}</view>
-    <button wx:if="{{showConflict}}" size="mini" bindtap="viewLatest">查看最新内容</button>
   </view>
+  <view wx:if="{{showConflict}}" class="conflict-panel">
+    <view class="conflict-title">我的输入与最新内容</view>
+    <field-diff rows="{{conflictRows}}" mode="conflict" />
+    <view class="conflict-actions">
+      <button class="secondary-button" loading="{{latestLoading}}" disabled="{{latestLoading}}" bindtap="viewLatest">查看最新内容</button>
+      <button class="text-action" bindtap="keepEditing">暂时收起差异</button>
+    </view>
+  </view>
+  <button wx:if="{{hasConflictSnapshot && !showConflict}}" class="text-action review-conflict" bindtap="reviewConflict">回看本次冲突差异</button>
 
   <view class="type-switch">
     <view class="type-option {{checkinType === 'food' ? 'active' : ''}}" data-type="food" bindtap="selectType" role="button">美食</view>
@@ -84,7 +92,8 @@
     <view class="field-help">时区：{{occurredTimezone}} · 草稿状态：{{status === 'published' ? '已发布' : '待全部照片确认后发布'}}</view>
   </view>
 
-  <button class="primary-button submit-button" loading="{{saving}}" disabled="{{saving || loading}}" bindtap="save">{{checkinId ? '保存修改' : '创建并发布'}}</button>
-  <button wx:if="{{checkinId}}" class="danger-button" disabled="{{saving}}" bindtap="deleteCheckin">删除打卡</button>
+  <button class="primary-button submit-button" loading="{{saving}}" disabled="{{saving || loading || latestLoading}}" bindtap="save">{{checkinId ? '保存修改' : '创建并发布'}}</button>
+  <button wx:if="{{checkinId}}" class="danger-button" disabled="{{saving || latestLoading}}" bindtap="deleteCheckin">删除打卡</button>
+  <button wx:if="{{checkinId}}" class="secondary-button history-button" bindtap="openHistory">查看打卡历史</button>
   <view class="field-help center-help">弱网或上传失败时保留文字、图片和幂等上下文；409 不会自动覆盖</view>
 </view>

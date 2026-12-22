@@ -58,6 +58,75 @@ export interface TripListPage {
   };
 }
 
+export type HistoryObjectType =
+  | 'trip'
+  | 'membership'
+  | 'invitation'
+  | 'trip_day'
+  | 'activity'
+  | 'checkin'
+  | 'checkin_photo'
+  | 'account';
+
+export interface HistoryEvent {
+  id: string;
+  action: string;
+  object: { type: HistoryObjectType; id: string | null };
+  actor: { id: string | null; nickname: string | null; avatarUrl: string | null } | null;
+  requestId: string | null;
+  createdAt: string;
+  before: Record<string, unknown> | null;
+  after: Record<string, unknown> | null;
+}
+
+export interface HistoryPage {
+  data: HistoryEvent[];
+  page: { nextCursor: string | null; hasMore: boolean };
+}
+
+export interface ListTripHistoryOptions {
+  cursor?: string;
+  limit?: number;
+  objectType?: 'activity' | 'checkin';
+  objectId?: string;
+}
+
+export interface TimelineEntry {
+  id: string;
+  objectId: string;
+  source: 'activity' | 'checkin';
+  tripDayId: string | null;
+  activityId: string | null;
+  type: 'food' | 'attraction' | null;
+  title: string;
+  note: string | null;
+  rating: number | null;
+  placeId: string | null;
+  placeName: string | null;
+  placeAddress: string | null;
+  placeSource: 'tencent' | 'manual' | null;
+  occurredOn: string;
+  timeLocal: string | null;
+  startTime: string | null;
+  endTime: string | null;
+  sortOrder: number | null;
+  occurredTimezone: string | null;
+  occurredAt: string | null;
+  coverUrl: string | null;
+}
+
+export interface TimelinePage {
+  data: TimelineEntry[];
+  page: { nextCursor: string | null; hasMore: boolean };
+}
+
+export interface GetTimelineOptions {
+  from?: string;
+  to?: string;
+  cursor?: string;
+  limit?: number;
+}
+
 export interface Activity {
   id: string;
   tripId: string;
@@ -458,6 +527,26 @@ export class ApiClient {
 
   getTripDays(tripId: string): Promise<TripDay[]> {
     return this.request<TripDay[]>(`/trips/${encodeURIComponent(tripId)}/days`);
+  }
+
+  listTripHistory(tripId: string, options: ListTripHistoryOptions = {}): Promise<HistoryPage> {
+    const query = [`limit=${options.limit ?? 20}`];
+    if (options.cursor) query.push(`cursor=${encodeURIComponent(options.cursor)}`);
+    if (options.objectType) query.push(`objectType=${encodeURIComponent(options.objectType)}`);
+    if (options.objectId) query.push(`objectId=${encodeURIComponent(options.objectId)}`);
+    return this.request<HistoryPage>(
+      `/trips/${encodeURIComponent(tripId)}/history?${query.join('&')}`,
+    );
+  }
+
+  getTimeline(tripId: string, options: GetTimelineOptions = {}): Promise<TimelinePage> {
+    const query = [`limit=${options.limit ?? 20}`];
+    if (options.from) query.push(`from=${encodeURIComponent(options.from)}`);
+    if (options.to) query.push(`to=${encodeURIComponent(options.to)}`);
+    if (options.cursor) query.push(`cursor=${encodeURIComponent(options.cursor)}`);
+    return this.request<TimelinePage>(
+      `/trips/${encodeURIComponent(tripId)}/timeline?${query.join('&')}`,
+    );
   }
 
   createInvitation(tripId: string): Promise<InvitationCreation> {

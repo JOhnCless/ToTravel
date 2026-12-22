@@ -1,3 +1,6 @@
 {
-  "navigationBarTitleText": "编辑活动"
+  "navigationBarTitleText": "编辑活动",
+  "usingComponents": {
+    "field-diff": "/components/field-diff/index"
+  }
 }
