@@ -89,7 +89,7 @@ describe('PostgreSQL 微信用户建档', { skip: !testDatabaseUrl }, () => {
       repository.findOrCreateWechatUser({ openid: 'cancelled-openid' }),
       (error) => {
         assert.ok(error instanceof AuthError);
-        assert.equal(error.code, 'FORBIDDEN');
+        assert.equal(error.code, 'ACCOUNT_CANCELLED');
         return true;
       },
     );

@@ -1,15 +1,18 @@
 <view class="map-page">
   <map
+    wx:if="{{markers.length > 0}}"
     id="travel-map"
     class="travel-map"
     latitude="{{latitude}}"
     longitude="{{longitude}}"
     scale="13"
     markers="{{markers}}"
+    polyline="{{polyline}}"
     show-location="{{false}}"
     bindmarkertap="selectMarker"
   ></map>
-  <view class="map-badge">{{markers.length}} 个真实标记</view>
+  <view wx:else class="map-unavailable">暂无可定位的地图内容</view>
+  <view wx:if="{{markers.length > 0}}" class="map-badge">{{markers.length}} 个真实标记</view>
   <view wx:if="{{loading}}" class="map-loading">正在加载地图…</view>
 </view>
 
@@ -22,7 +25,9 @@
   <view class="map-legend">
     <view class="legend-item"><view class="legend-dot itinerary"></view>行程地点</view>
     <view class="legend-item"><view class="legend-dot checkin"></view>打卡地点</view>
+    <view class="legend-item"><view class="legend-line"></view>打卡顺序连线</view>
   </view>
+  <view class="map-path-note">{{pathNote}}</view>
 
   <view wx:if="{{selectedPlace}}" class="selected-card">
     <view>
@@ -35,10 +40,13 @@
   </view>
 
   <view wx:if="{{places.length > 1}}" class="map-place-list">
-    <view wx:for="{{places}}" wx:key="markerId" class="map-place-row {{selectedPlace.markerId === item.markerId ? 'active' : ''}}" data-marker-id="{{item.markerId}}" bindtap="selectPlace">
+    <view wx:for="{{places}}" wx:key="markerId" class="map-place-row {{selectedPlace && selectedPlace.markerId === item.markerId ? 'active' : ''}}" data-marker-id="{{item.markerId}}" bindtap="selectPlace">
       <text>{{item.type}} · {{item.name}}</text><text>{{item.time}}</text>
     </view>
   </view>
-  <view wx:elif="{{!loading && !errorMessage && markers.length === 0}}" class="map-empty">当前没有可显示的活动或已发布打卡；无坐标地点不会生成虚假标记。</view>
-  <view class="map-note">地图仅展示真实标记，不生成移动路线。无需定位授权，手动地点也可显示；视觉和点按需在微信开发者工具或真机中验收。</view>
+  <view wx:if="{{!loading && !errorMessage && markers.length === 0}}" class="map-empty">
+    <view>当前没有可显示的活动或已发布打卡。无坐标内容可在文字时间线回看，不会生成 (0,0)、默认中心或虚假标记。</view>
+    <button size="mini" bindtap="openTimeline">查看文字时间线</button>
+  </view>
+  <view class="map-note">无需申请定位授权，拒绝定位后仍可显示手动和搜索地点。无坐标内容仅作文字说明，不参与标记或连线；地图视觉和点按仍需在微信开发者工具或真机中验收。</view>
 </view>

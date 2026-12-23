@@ -16,7 +16,7 @@ import { PostgresTripRepository } from '../trips/postgres-trip-repository.js';
 import { TripService } from '../trips/trip-service.js';
 import { MapService } from './map-service.js';
 import { PostgresMapRepository } from './postgres-map-repository.js';
-import type { TripMapMarker } from './types.js';
+import type { TripMap } from './types.js';
 
 const { Pool } = pg;
 const testDatabaseUrl = process.env.TEST_DATABASE_URL;
@@ -114,7 +114,8 @@ describe('旅行地图真实标记', { skip: !testDatabaseUrl }, () => {
     await pool.query('UPDATE checkins SET deleted_at = now() WHERE id = $1', [deleted.id]);
     const response = await get('owner-token');
     assert.equal(response.statusCode, 200, response.body);
-    const markers = response.json<{ data: TripMapMarker[] }>().data;
+    const body = response.json<TripMap>();
+    const markers = body.data;
     assert.equal(markers.length, 2);
     assert.deepEqual(new Set(markers.map((item) => item.source)), new Set(['activity', 'checkin']));
     const marker = markers.find((item) => item.source === 'checkin')!;
@@ -125,8 +126,105 @@ describe('旅行地图真实标记', { skip: !testDatabaseUrl }, () => {
     assert.equal(marker.placeSource, 'manual');
     assert.equal(marker.placeName, '西湖手动点');
     assert.equal(marker.id, `checkin:${marker.objectId}`);
-    assert.ok(!response.body.includes('polyline'));
+    assert.equal(body.polyline.coordinateSystem, 'GCJ-02');
+    assert.equal(body.polyline.isActualTrack, false);
+    assert.deepEqual(
+      body.polyline.points.map((point) => point.objectId),
+      [marker.objectId],
+    );
+    assert.equal(body.polyline.points[0].latitude, marker.latitude);
+    assert.equal(body.polyline.points[0].longitude, marker.longitude);
+    assert.ok(!response.body.includes('occurred_at'));
     assert.ok(!response.body.includes('object_key'));
+  });
+
+  it('连线按绝对时间与 ID 稳定排序，保留同坐标并排除活动、草稿、删除和无坐标内容', async () => {
+    const secondPlaceId = (
+      await pool.query<{ id: string }>(
+        `INSERT INTO places (trip_id, source, name, coordinate_system, location, created_by)
+         VALUES ($1, 'tencent', '外滩搜索点', 'WGS84', ST_GeogFromText('POINT(121.4737 31.2304)'), $2)
+         RETURNING id`,
+        [tripId, owner.id],
+      )
+    ).rows[0].id;
+    await pool.query(
+      `INSERT INTO activities (trip_id, trip_day_id, title, place_id, start_time, sort_order, created_by)
+       VALUES ($1, $2, '活动永不参与连线', $3, '08:00', 0, $4),
+              ($1, $2, '无坐标活动不连线', NULL, '07:00', 0, $4)`,
+      [tripId, dayId, placeId, owner.id],
+    );
+
+    const sameTimeA = '10000000-0000-4000-8000-000000000001';
+    const sameTimeB = '10000000-0000-4000-8000-000000000002';
+    const laterLocalEarlierInstant = '20000000-0000-4000-8000-000000000001';
+    const earlierLocalLaterInstant = '30000000-0000-4000-8000-000000000001';
+    await pool.query(
+      `INSERT INTO checkins (
+         id, trip_id, trip_day_id, type, status, title, place_id, occurred_on,
+         occurred_time_local, occurred_timezone, occurred_at, created_by, created_at
+       ) VALUES
+       ($5, $1, $2, 'food', 'published', '同时间后 ID', $3, '2027-02-01', '12:00', 'Asia/Shanghai', '2027-02-01 04:00+00', $4, '2027-02-03 00:00+00'),
+       ($6, $1, $2, 'food', 'published', '同时间前 ID', $3, '2027-02-01', '12:00', 'Asia/Shanghai', '2027-02-01 04:00+00', $4, '2027-02-04 00:00+00'),
+       ($7, $1, $2, 'attraction', 'published', '跨时区补录先发生', $8, '2027-02-02', '00:30', 'Asia/Shanghai', '2027-02-01 16:30+00', $4, '2027-02-05 00:00+00'),
+       ($9, $1, $2, 'food', 'published', '本地日期更早但更晚发生', $3, '2027-02-01', '23:00', 'America/New_York', '2027-02-02 04:00+00', $4, '2027-02-01 00:00+00'),
+       ('40000000-0000-4000-8000-000000000001', $1, $2, 'food', 'draft', '草稿不连线', $3, '2027-02-01', '10:00', 'Asia/Shanghai', '2027-02-01 02:00+00', $4, '2027-02-01 00:00+00'),
+       ('50000000-0000-4000-8000-000000000001', $1, $2, 'food', 'published', '删除不连线', $3, '2027-02-01', '10:00', 'Asia/Shanghai', '2027-02-01 02:00+00', $4, '2027-02-01 00:00+00')`,
+      [
+        tripId,
+        dayId,
+        placeId,
+        owner.id,
+        sameTimeB,
+        sameTimeA,
+        laterLocalEarlierInstant,
+        secondPlaceId,
+        earlierLocalLaterInstant,
+      ],
+    );
+    await pool.query(
+      `UPDATE checkins SET deleted_at = now()
+       WHERE id = '50000000-0000-4000-8000-000000000001'`,
+    );
+
+    const response = await get('owner-token');
+    assert.equal(response.statusCode, 200, response.body);
+    const body = response.json<TripMap>();
+    assert.equal(body.data.length, 5);
+    assert.equal(
+      body.data.some((marker) => marker.title === '活动永不参与连线'),
+      true,
+    );
+    assert.equal(
+      body.data.some((marker) => marker.title === '无坐标活动不连线'),
+      false,
+    );
+    assert.equal(body.polyline.isActualTrack, false);
+    assert.deepEqual(
+      body.polyline.points.map((point) => point.objectId),
+      [sameTimeA, sameTimeB, laterLocalEarlierInstant, earlierLocalLaterInstant],
+    );
+    assert.deepEqual(
+      body.polyline.points.map((point) => point.occurredAt),
+      [
+        '2027-02-01T04:00:00.000Z',
+        '2027-02-01T04:00:00.000Z',
+        '2027-02-01T16:30:00.000Z',
+        '2027-02-02T04:00:00.000Z',
+      ],
+    );
+    assert.equal(body.polyline.points[0].latitude, body.polyline.points[1].latitude);
+    assert.equal(body.polyline.points[0].longitude, body.polyline.points[1].longitude);
+    for (const point of body.polyline.points) {
+      const marker = body.data.find((item) => item.objectId === point.objectId);
+      assert.ok(marker);
+      assert.equal(point.id, marker.id);
+      assert.equal(point.latitude, marker.latitude);
+      assert.equal(point.longitude, marker.longitude);
+    }
+    const secondExpected = wgs84ToGcj02({ latitude: 31.2304, longitude: 121.4737 });
+    assert.ok(Math.abs(body.polyline.points[2].latitude - secondExpected.latitude) < 1e-8);
+    assert.ok(Math.abs(body.polyline.points[2].longitude - secondExpected.longitude) < 1e-8);
+    assert.deepEqual((await get('owner-token')).json<TripMap>().polyline, body.polyline);
   });
 
   it('未关联地点的活动被排除，空地图仍返回成功', async () => {
@@ -137,7 +235,10 @@ describe('旅行地图真实标记', { skip: !testDatabaseUrl }, () => {
     );
     const response = await get('owner-token');
     assert.equal(response.statusCode, 200);
-    assert.deepEqual(response.json(), { data: [] });
+    assert.deepEqual(response.json(), {
+      data: [],
+      polyline: { coordinateSystem: 'GCJ-02', isActualTrack: false, points: [] },
+    });
   });
 
   it('非成员和已删除旅行统一不可见，未登录返回 401', async () => {

@@ -43,21 +43,24 @@ Idempotency-Key: <端点要求的幂等键>
 }
 ```
 
-| HTTP | code                                    | 使用场景                                             |
-| ---- | --------------------------------------- | ---------------------------------------------------- |
-| 400  | `INVALID_REQUEST`                       | JSON、字段、日期、时区或分页参数不合法               |
-| 401  | `UNAUTHORIZED`／`SESSION_EXPIRED`       | 未登录、凭据无效或过期                               |
-| 403  | `FORBIDDEN`／`NOT_TRIP_MEMBER`          | 非成员、角色不足或账号不可用                         |
-| 404  | `NOT_FOUND`                             | 不存在、不可见或已彻底删除；避免泄露私有资源是否存在 |
-| 409  | `VERSION_CONFLICT`                      | 乐观锁冲突，响应附 `current` 最新对象                |
-| 409  | `IDEMPOTENCY_KEY_REUSED`                | 同一用户和端点将同一幂等键用于不同请求内容           |
-| 409  | `TRIP_MEMBER_LIMIT`                     | 旅行已达到 6 人                                      |
-| 409  | `INVITATION_EXPIRED`／`INVITATION_USED` | 邀请不可用                                           |
-| 409  | `ALREADY_MEMBER`                        | 用户已是有效成员                                     |
-| 409  | `OWNER_TRANSFER_REQUIRED`               | 所有者退出或注销前尚未转让                           |
-| 429  | `RATE_LIMITED`                          | 登录、邀请、搜索触发限流                             |
-| 500  | `INTERNAL_ERROR`                        | 未预期服务器错误                                     |
-| 503  | `DEPENDENCY_UNAVAILABLE`                | 数据库、地图或对象存储暂不可用                       |
+| HTTP | code                                    | 使用场景                                              |
+| ---- | --------------------------------------- | ----------------------------------------------------- |
+| 400  | `INVALID_REQUEST`                       | JSON、字段、日期、时区或分页参数不合法                |
+| 401  | `UNAUTHORIZED`／`SESSION_EXPIRED`       | 未登录、凭据无效或过期                                |
+| 403  | `FORBIDDEN`／`NOT_TRIP_MEMBER`          | 非成员或角色不足                                      |
+| 403  | `ACCOUNT_CANCELLED`                     | 账号已注销；客户端清除本机会话，普通权限 403 不清会话 |
+| 404  | `NOT_FOUND`                             | 不存在、不可见或已彻底删除；避免泄露私有资源是否存在  |
+| 409  | `VERSION_CONFLICT`                      | 乐观锁冲突，响应附 `current` 最新对象                 |
+| 409  | `IDEMPOTENCY_KEY_REUSED`                | 同一用户和端点将同一幂等键用于不同请求内容            |
+| 409  | `TRIP_MEMBER_LIMIT`                     | 旅行已达到 6 人                                       |
+| 409  | `INVITATION_EXPIRED`／`INVITATION_USED` | 邀请不可用                                            |
+| 409  | `ALREADY_MEMBER`                        | 用户已是有效成员                                      |
+| 409  | `OWNER_TRANSFER_REQUIRED`               | 所有者退出或注销前尚未转让                            |
+| 409  | `INVALID_OWNER_TRANSFER_TARGET`         | 目标不是同旅行有效且账号活跃的普通成员                |
+| 409  | `USER_NOT_ACTIVE`                       | 审批时申请者账号已不是活跃状态                        |
+| 429  | `RATE_LIMITED`                          | 登录、邀请、搜索触发限流                              |
+| 500  | `INTERNAL_ERROR`                        | 未预期服务器错误                                      |
+| 503  | `DEPENDENCY_UNAVAILABLE`                | 数据库、地图或对象存储暂不可用                        |
 
 实现约束：同一错误语义只能使用一个 HTTP 状态；邀请过期首版采用 `409`，不采用 410。
 
@@ -88,20 +91,25 @@ Idempotency-Key: <端点要求的幂等键>
 
 ## 3. 鉴权与本人
 
-| 方法与路径           | 请求                              | 成功响应                                               |
-| -------------------- | --------------------------------- | ------------------------------------------------------ |
-| `POST /auth/login`   | `{ code, nickname?, avatarUrl? }` | `{ user, accessToken, refreshToken, expiresIn: 7200 }` |
-| `POST /auth/refresh` | `{ refreshToken }`                | 新 access／refresh token 与 `expiresIn`                |
-| `POST /auth/logout`  | 鉴权                              | `204`                                                  |
-| `GET /me`            | 鉴权                              | `User`                                                 |
-| `PATCH /me`          | `{ nickname?, avatarUrl? }`       | `User`                                                 |
-| `POST /me/cancel`    | `{ confirmation: "注销账号" }`    | `204`；前置所有权条件不满足返回 409                    |
+| 方法与路径                 | 请求                                | 成功响应                                                          |
+| -------------------------- | ----------------------------------- | ----------------------------------------------------------------- |
+| `POST /auth/login`         | `{ code, nickname?, avatarUrl? }`   | `{ user, accessToken, refreshToken, expiresIn: 7200 }`            |
+| `POST /auth/refresh`       | `{ refreshToken }`                  | 新 access／refresh token 与 `expiresIn`                           |
+| `POST /auth/logout`        | 鉴权                                | `204`                                                             |
+| `GET /me`                  | 鉴权                                | `User`                                                            |
+| `PATCH /me`                | `{ nickname?, avatarUrl? }`         | `User`                                                            |
+| `GET /me/cancel/preflight` | 鉴权，无查询参数                    | `{ canCancel, ownedTrips }`；只读，不写审计或业务数据             |
+| `POST /me/cancel`          | 严格 `{ confirmation: "注销账号" }` | `204`；执行时复核所有权，不满足返回 `409 OWNER_TRANSFER_REQUIRED` |
 
 `User`：`id, nickname, avatarUrl, status, createdAt, updatedAt`。密码、微信 `session_key`、openid 和 token 哈希永不出现在响应中。
 
+注销预检的 `ownedTrips[]` 仅包含当前鉴权用户在所有未删除旅行中担任有效 `owner` 的记录，字段为 `tripId, name, activeMemberCount, requiredAction`；有效成员数大于 1 时动作为 `transfer`，仅本人时为 `delete`。已删除和已到期旅行不进入预检，仍按回收站／恢复／W6 到期清理边界处理。重复预检不得改变任何数据。确认请求只从 Bearer 会话获取用户，额外 `userId` 或其他字段一律 400。
+
+注销事务锁定本人，再按旅行 ID 顺序锁定相关旅行并重新检查所有权。本人创建的全部未删除草稿／正式打卡及本轮未删除关联照片设置同一删除时间和 30 天 `purge_after`，由 W6 清理任务先删对象后删数据库；注销请求不直接调用对象存储。共同旅行、活动、他人打卡／照片、行程日、同伴关系和仍被引用的共享地点保留。本人所有有效 membership 停用、待审批申请撤销、全部会话族撤销，用户行保留但昵称改为“已注销用户”、头像清空；全部 `actor_display` 匿名化并保留白名单删除、成员／申请变化和账号注销事件。旧 access／refresh／幂等键及同微信再次登录均拒绝。资料正常更新不回写历史快照。
+
 ## 4. 旅行
 
-`Trip`：`id, name, destinationName, startDate, endDate, status, archivedAt, createdBy, version, createdAt, updatedAt`。
+`Trip`：`id, name, destinationName, startDate, endDate, status, archivedAt, createdBy, version, createdAt, updatedAt`。`createdBy` 仅是历史创建者，所有权转让不改写它，也不得用它推断当前 owner；当前角色只以有效 `memberships.role` 为准。
 
 | 方法与路径                                                      | 请求                                                         | 成功响应／规则                                         |
 | --------------------------------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------ |
@@ -165,17 +173,19 @@ Idempotency-Key: <端点要求的幂等键>
 
 ## 8. 成员与邀请
 
-| 方法与路径                                      | 请求                                   | 成功响应／规则                                  |
-| ----------------------------------------------- | -------------------------------------- | ----------------------------------------------- |
-| `GET /trips/:tripId/members`                    | 成员                                   | 有效成员及角色、用户展示资料                    |
-| `POST /trips/:tripId/invitations`               | 无请求体                               | 所有者；仅此处返回一次明文 token 和过期时间     |
-| `POST /invitations/apply`                       | `{ token }`                            | 已登录非成员；只返回申请状态，不返回旅行内容    |
-| `GET /trips/:tripId/invitations?status=pending` | 所有者                                 | 申请列表                                        |
-| `POST /invitations/:invitationId/respond`       | `{ decision: "approved"\|"rejected" }` | 所有者；批准时同事务建成员、审计并检查 6 人上限 |
-| `POST /invitations/:invitationId/revoke`        | 无请求体                               | 所有者                                          |
-| `DELETE /trips/:tripId/members/:membershipId`   | 无请求体                               | 所有者；立即失效并写历史                        |
-| `POST /trips/:tripId/owner-transfer`            | `{ membershipId }`                     | 所有者；原子升降角色                            |
-| `POST /trips/:tripId/leave`                     | 无请求体                               | 普通成员；所有者返回 `OWNER_TRANSFER_REQUIRED`  |
+| 方法与路径                                      | 请求                                   | 成功响应／规则                                                      |
+| ----------------------------------------------- | -------------------------------------- | ------------------------------------------------------------------- |
+| `GET /trips/:tripId/members`                    | 成员                                   | 有效成员及角色、用户展示资料                                        |
+| `POST /trips/:tripId/invitations`               | 无请求体                               | 所有者；仅此处返回一次明文 token 和过期时间                         |
+| `POST /invitations/apply`                       | `{ token }`                            | 已登录非成员；只返回申请状态，不返回旅行内容                        |
+| `GET /trips/:tripId/invitations?status=pending` | 所有者                                 | 申请列表                                                            |
+| `POST /invitations/:invitationId/respond`       | `{ decision: "approved"\|"rejected" }` | 所有者；批准时锁申请者并复核活跃，同事务建成员、审计并检查 6 人上限 |
+| `POST /invitations/:invitationId/revoke`        | 无请求体                               | 所有者                                                              |
+| `DELETE /trips/:tripId/members/:membershipId`   | 无请求体                               | 所有者；立即失效并写历史                                            |
+| `POST /trips/:tripId/owner-transfer`            | `{ membershipId }`                     | 所有者；`204`；锁旅行和双方关系，原子先降级后升级                   |
+| `POST /trips/:tripId/leave`                     | 无请求体                               | 普通成员；`204`；所有者返回 `OWNER_TRANSFER_REQUIRED`               |
+
+退出在同一事务中锁定旅行与本人成员关系，设置 `active=false/left_at/left_by` 并写一条 `leave` 成员历史；既有行程、打卡和历史不删除。重复或并发重放按已退出返回 404，不重复写审计。所有权转让只接受同一旅行当前有效、`users.status=active` 的普通成员；非成员、待审批或已退出目标按防枚举规则返回 404，所有者自身或注销目标返回 409。事务先降级旧所有者再升级目标，只写一条 `transfer_ownership` 历史，白名单前后值包含双方 membership/user ID 和角色；提交后旧 token 仅保留普通成员权限。成员页与详情页均根据当前成员列表中本人的 `membership.role` 展示所有者能力，不使用历史 `createdBy` 推断当前角色。
 
 ## 9. 历史、回收站与回顾
 
@@ -186,13 +196,26 @@ Idempotency-Key: <端点要求的幂等键>
 | `POST /trash/:objectType/:objectId/restore`                       | 所有者 | 恢复对象及必要关联；`objectType` 仅 `activity/checkin`         |
 | `GET /trips/:tripId/timeline?from=&to=&cursor=&limit=`            | 成员   | 扁平的活动和打卡条目；小程序按 `occurredOn` 分组               |
 | `GET /trips/:tripId/map`                                          | 成员   | W4 已实现活动／已发布打卡标记；W6 增加仅由打卡点组成的有序连线 |
-| `GET /trips/:tripId/stats`                                        | 成员   | `days, cities, places, checkins, photos, foodCheckins`         |
+| `GET /trips/:tripId/stats?from=&to=`                              | 成员   | `days, cities, places, checkins, photos, foodCheckins`         |
 
 历史和时间线均使用 `{ data, page: { nextCursor, hasMore } }`，默认 `limit=20`、范围 1–50，且每次请求重新校验当前有效成员和未删除旅行。历史按 `(createdAt,id)` 倒序稳定分页；`objectType/objectId` 必须成对出现，单对象仅支持 `activity/checkin`，打卡照片事件归入 `checkin`，软删除对象的历史仍保留。历史游标绑定用户、旅行和对象筛选，响应重新投影白名单，不透出对象键、token、EXIF、原始外部响应或版本号噪音。
 
 时间线的 `from/to` 是包含边界的合法 `YYYY-MM-DD`，只组合未删除活动和已发布打卡。条目按业务日期、本地时间（未知置后）、来源（活动先于打卡）、活动 `sortOrder`（空置后）、对象 ID 升序稳定分页；游标绑定用户、旅行、日期范围和完整排序键。活动日期来自行程日，打卡日期来自 `occurredOn`；小程序合并跨页的相同日期，不生成空日期。封面仅取未删除 `uploaded` 照片并签发短时 URL，签名或加载失败降级为无封面，不影响其他条目。
 
-W4 地图输出 `{ data: markers[] }`，每个标记包含 `source: activity/checkin`、对象和地点摘要以及 GCJ-02 坐标；只包含当前旅行未删除活动和已发布打卡，无关联地点的活动不返回标记，当前响应不包含连线。W6 才增加打卡连线，顺序与 `occurredAt, id` 一致，未打卡活动不得参与连线。统计只计未删除内容，照片仅计 `uploaded`。
+W4 地图输出 `{ data: markers[] }`，每个标记包含 `source: activity/checkin`、对象和地点摘要以及 GCJ-02 坐标；只包含当前旅行未删除活动和已发布打卡，无关联地点的活动不返回标记，当前响应不包含连线。W6 才增加打卡连线，顺序与 `occurredAt, id` 一致，未打卡活动不得参与连线。
+
+统计的 `from/to` 均可独立省略，必须是合法 `YYYY-MM-DD` 且 `from <= to`，边界包含在结果内；活动按 `trip_days.trip_date` 筛选，打卡及其照片按用户确认的 `occurred_on` 筛选，不按 `occurred_at` 或服务器时区换日。倒置范围和非法日期返回 `400 INVALID_REQUEST`。六项口径冻结如下：
+
+| 字段           | 固定口径与明细来源                                                                                                                                                       |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `days`         | 当前旅行 `endDate - startDate + 1`，含首尾；不受 `from/to` 或内容为空影响，也不以保留下来的越界 `trip_days` 数量计算                                                     |
+| `cities`       | 范围内有效活动与正式打卡关联地点的城市去重数；城市先做 Unicode NFKC、去首尾空白并转小写，`NULL` 或规范化后为空不计；无城市手动地点不计城市，有规范城市的手动地点正常计入 |
+| `places`       | 范围内有效活动与正式打卡的 `place_id` 合并去重数；同一地点被多项活动／打卡复用只计一次，地点必须属于当前旅行                                                             |
+| `checkins`     | 范围内 `status = published` 且未删除的打卡数；草稿、回收站内容不计                                                                                                       |
+| `photos`       | 上述被统计打卡下 `status = uploaded` 且未删除的照片数；`pending/failed/purged`、已删除照片以及草稿／已删除打卡的照片均不计                                               |
+| `foodCheckins` | 上述被统计打卡中 `type = food` 的数量，与打卡明细的美食类型一致                                                                                                          |
+
+活动和正式打卡共同参与城市／地点统计；删除活动不计。每次请求必须在数据库实时校验当前有效成员和未删除旅行，归档旅行仍可查询，其他成员状态与跨旅行 ID 按防枚举约定返回 404。仓储使用当前旅行的数据库聚合，不逐条查询或跨旅行汇总；成功响应只有上述六个数字，不包含地点原始响应、用户字段、存储桶、对象键或照片签名 URL。时间线使用相同日期来源和内容排除规则，可用于逐项回查；地图提供当前完整旅行的地点明细，不冒充已应用统计日期筛选。
 
 ## 10. 实现前检查
 

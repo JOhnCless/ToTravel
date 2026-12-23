@@ -82,6 +82,19 @@
   color: #ffffff;
   background: #0f766e;
 }
+.member-actions {
+  display: flex;
+  flex-shrink: 0;
+}
+.leave-panel {
+  margin-top: 28rpx;
+}
+.owner-leave-hint {
+  padding: 28rpx 8rpx;
+  color: #737b7a;
+  font-size: 23rpx;
+  text-align: center;
+}
 .danger-text {
   color: #a24335;
 }

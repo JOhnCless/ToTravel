@@ -1,4 +1,5 @@
 import { ApiError, apiClient, type Checkin } from '../../services/api';
+import { FOOTPRINT_TRIP_STORAGE_KEY } from '../../services/footprint-navigation';
 import {
   toTripDayView,
   toTripView,
@@ -80,13 +81,15 @@ Page({
     const generation = ++this.loadGeneration;
     this.setData({ loading: true, errorMessage: '', showRetry: false });
     try {
-      const [trip, days, user, checkinPage] = await Promise.all([
+      const [trip, days, user, members, checkinPage] = await Promise.all([
         apiClient.getTrip(tripId),
         apiClient.getTripDays(tripId),
         apiClient.getMe(),
+        apiClient.listMembers(tripId),
         apiClient.listCheckins(tripId),
       ]);
       if (generation !== this.loadGeneration) return;
+      const currentMembership = members.find((member) => member.userId === user.id);
       const views = days.map(toTripDayView);
       const previousDayId = this.data.days[this.data.currentDayIndex]?.id;
       let selectedIndex = views.findIndex((day) => day.id === previousDayId);
@@ -97,7 +100,7 @@ Page({
       const selected = views[selectedIndex];
       this.setData({
         trip: toTripView(trip),
-        isOwner: trip.createdBy === user.id,
+        isOwner: currentMembership?.role === 'owner',
         days: views,
         currentDayIndex: selectedIndex,
         currentFullDate: selected?.fullDate || '',
@@ -224,6 +227,12 @@ Page({
     wx.navigateTo({ url: `/pages/map/index?tripId=${encodeURIComponent(this.data.tripId)}` });
   },
 
+  openStats() {
+    if (!this.data.tripId) return;
+    wx.setStorageSync(FOOTPRINT_TRIP_STORAGE_KEY, this.data.tripId);
+    wx.switchTab({ url: '/pages/footprint/index' });
+  },
+
   openHistory() {
     wx.navigateTo({
       url: `/pages/trip-history/index?tripId=${encodeURIComponent(this.data.tripId)}`,
@@ -233,6 +242,13 @@ Page({
   openTimeline() {
     wx.navigateTo({
       url: `/pages/timeline/index?tripId=${encodeURIComponent(this.data.tripId)}`,
+    });
+  },
+
+  openTrash() {
+    if (!this.data.isOwner) return;
+    wx.navigateTo({
+      url: `/pages/trash/index?tripId=${encodeURIComponent(this.data.tripId)}`,
     });
   },
 

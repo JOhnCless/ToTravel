@@ -145,7 +145,8 @@ export class S3PhotoStorage implements PhotoStorage {
   async remove(objectKey: string): Promise<void> {
     try {
       await this.client.send(new DeleteObjectCommand({ Bucket: this.bucket, Key: objectKey }));
-    } catch {
+    } catch (error) {
+      if (errorStatus(error) === 404) return;
       throw new DomainError('DEPENDENCY_UNAVAILABLE', '对象存储删除暂时不可用', 503);
     }
   }

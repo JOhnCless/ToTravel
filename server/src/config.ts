@@ -27,6 +27,23 @@ const configSchema = z.object({
     .min(1024)
     .max(20 * 1024 * 1024)
     .default(10 * 1024 * 1024),
+  CLEANUP_ENABLED: z
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((value) => value === 'true'),
+  CLEANUP_BATCH_SIZE: z.coerce.number().int().min(1).max(500).default(50),
+  CLEANUP_MAX_BATCHES_PER_RUN: z.coerce.number().int().min(1).max(100).default(10),
+  CLEANUP_INTERVAL_MS: z.coerce
+    .number()
+    .int()
+    .min(1_000)
+    .default(60 * 60 * 1_000),
+  CLEANUP_RETRY_BASE_SECONDS: z.coerce.number().int().min(1).default(60),
+  CLEANUP_RETRY_MAX_SECONDS: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .default(60 * 60),
 });
 
 export type AppConfig = z.infer<typeof configSchema>;

@@ -46,7 +46,7 @@ async function main() {
       const extensions = await verification.query<{ count: number }>(
         `SELECT count(*)::int AS count FROM pg_extension WHERE extname = 'postgis'`,
       );
-      if (migrations.rows[0].count !== 12 || extensions.rows[0].count !== 1) {
+      if (migrations.rows[0].count !== 16 || extensions.rows[0].count !== 1) {
         throw new Error('干净数据库迁移数量或 PostGIS 扩展不符合预期');
       }
       console.log(

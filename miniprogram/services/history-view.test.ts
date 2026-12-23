@@ -88,6 +88,31 @@ describe('通用历史差异视图模型', () => {
     assert.equal(deleted.fields[0].after, '已删除');
   });
 
+  it('退出和转让动作有明确中文语义并展示必要角色变化', () => {
+    const base: HistoryEvent = {
+      id: 'member-event',
+      action: 'leave',
+      object: { type: 'membership', id: 'm1' },
+      actor: null,
+      requestId: null,
+      createdAt: '2027-01-01T00:00:00.000Z',
+      before: { role: 'member', active: true },
+      after: { role: 'member', active: false },
+    };
+    assert.equal(toHistoryEventView(base).actionLabel, '退出旅行');
+    const transfer = toHistoryEventView({
+      ...base,
+      action: 'transfer_ownership',
+      before: { fromRole: 'owner', toRole: 'member', active: true },
+      after: { fromRole: 'member', toRole: 'owner', active: true },
+    });
+    assert.equal(transfer.actionLabel, '转让所有权');
+    assert.deepEqual(
+      transfer.fields.map((field) => field.key),
+      ['fromRole', 'toRole'],
+    );
+  });
+
   it('覆盖活动时间地点字段和打卡日期时区字段', () => {
     const activityRows = buildHistoryFieldDiffs(
       'activity',

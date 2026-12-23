@@ -15,12 +15,26 @@ export interface TripMapMarker {
   longitude: number;
 }
 
+export interface TripMapPolylinePoint {
+  id: string;
+  objectId: string;
+  occurredAt: string;
+  latitude: number;
+  longitude: number;
+}
+
 export interface TripMap {
   data: TripMapMarker[];
+  polyline: {
+    coordinateSystem: 'GCJ-02';
+    isActualTrack: false;
+    points: TripMapPolylinePoint[];
+  };
 }
 
 export interface TripMapRecord extends Omit<TripMapMarker, 'coordinateSystem'> {
   coordinateSystem: 'WGS84';
+  occurredAt: string | null;
 }
 
 export interface TripMapRepository {

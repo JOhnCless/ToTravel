@@ -45,6 +45,8 @@ const fields: Partial<Record<HistoryObjectType, readonly FieldDefinition[]>> = {
   membership: [
     { key: 'role', label: '成员角色' },
     { key: 'active', label: '有效成员' },
+    { key: 'fromRole', label: '原所有者角色' },
+    { key: 'toRole', label: '新所有者角色' },
   ],
   invitation: [{ key: 'status', label: '邀请状态' }],
   checkin_photo: [
@@ -100,6 +102,8 @@ const actionLabels: Record<string, string> = {
   reorder: '排序',
   add_member: '添加成员',
   remove_member: '移除成员',
+  leave: '退出旅行',
+  transfer_ownership: '转让所有权',
   approve: '批准',
   reject: '拒绝',
   revoke: '撤销邀请',

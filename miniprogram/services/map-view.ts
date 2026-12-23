@@ -1,4 +1,4 @@
-import type { TripMapMarker } from './api';
+import type { TripMap, TripMapMarker } from './api';
 
 export interface MapMarkerView extends TripMapMarker {
   markerId: number;
@@ -13,6 +13,13 @@ export interface MapMarkerView extends TripMapMarker {
     padding: number;
     display: 'BYCLICK';
   };
+}
+
+export interface MapPolylineView {
+  points: { latitude: number; longitude: number }[];
+  color: string;
+  width: number;
+  dottedLine: boolean;
 }
 
 export interface MapPlaceView {
@@ -42,6 +49,28 @@ export function toMapMarkerViews(markers: TripMapMarker[]): MapMarkerView[] {
       display: 'BYCLICK',
     },
   }));
+}
+
+export function toMapPolylineViews(polyline: TripMap['polyline']): MapPolylineView[] {
+  if (polyline.points.length < 2) return [];
+  return [
+    {
+      points: polyline.points.map(({ latitude, longitude }) => ({ latitude, longitude })),
+      color: '#d97706',
+      width: 4,
+      dottedLine: true,
+    },
+  ];
+}
+
+export function toMapPathNote(pointCount: number): string {
+  if (pointCount >= 2) {
+    return '打卡按发生时间排序（相同时间按 ID），虚线仅表示记录顺序，不是实际移动轨迹。';
+  }
+  if (pointCount === 1) {
+    return '只有 1 个有坐标打卡点，不绘制连线；连线也不代表实际移动轨迹。';
+  }
+  return '暂无可连接的有坐标打卡点；活动、无坐标和未发布内容不参与连线。';
 }
 
 export function toMapPlaceView(marker: TripMapMarker & { markerId: number }): MapPlaceView {

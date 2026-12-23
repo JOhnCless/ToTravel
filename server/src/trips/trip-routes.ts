@@ -31,7 +31,7 @@ const createTripSchema = z
   .strict();
 
 const listTripsSchema = z.object({
-  section: z.enum(['active', 'completed', 'archived']).default('active'),
+  section: z.enum(['active', 'completed', 'archived', 'trash']).default('active'),
   cursor: z.string().min(1).max(2048).optional(),
   limit: z.coerce.number().int().min(1).max(50).default(20),
 });
@@ -152,6 +152,6 @@ export function registerTripRoutes(
       throw new AuthError('INVALID_REQUEST', '请求参数不正确', 400);
     }
     const user = requiredAuthContext(request).user;
-    return reply.send(await trips.restoreTrip(user.id, params.data.tripId));
+    return reply.send(await trips.restoreTrip(user.id, params.data.tripId, request.id));
   });
 }

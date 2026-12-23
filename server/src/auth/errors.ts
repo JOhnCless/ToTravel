@@ -3,6 +3,7 @@ export type AuthErrorCode =
   | 'UNAUTHORIZED'
   | 'SESSION_EXPIRED'
   | 'FORBIDDEN'
+  | 'ACCOUNT_CANCELLED'
   | 'RATE_LIMITED'
   | 'DEPENDENCY_UNAVAILABLE';
 

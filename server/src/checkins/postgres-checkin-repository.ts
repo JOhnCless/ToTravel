@@ -1,5 +1,6 @@
 import type { Pool, PoolClient } from 'pg';
 
+import { lockActiveUser } from '../auth/postgres-user-locks.js';
 import { DomainError } from '../errors.js';
 import type {
   Checkin,
@@ -265,6 +266,7 @@ export class PostgresCheckinRepository implements CheckinRepository {
     companionMembershipIds: string[],
     requestId: string,
   ): Promise<Checkin> {
+    await lockActiveUser(client, userId);
     const accessible = await client.query(
       `SELECT t.id
        FROM trips t

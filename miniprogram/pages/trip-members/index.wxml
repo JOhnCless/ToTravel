@@ -44,14 +44,29 @@
       <view class="member-name">{{item.nickname}}</view>
       <view class="muted">{{item.roleLabel}}</view>
     </view>
-    <button
-      wx:if="{{isOwner && item.role !== 'owner'}}"
-      class="small-button danger-text"
-      disabled="{{busy}}"
-      data-id="{{item.id}}"
-      data-nickname="{{item.nickname}}"
-      bindtap="remove"
-    >移除</button>
+    <view wx:if="{{isOwner && item.role === 'member'}}" class="member-actions">
+      <button
+        class="small-button"
+        disabled="{{busy || loading}}"
+        data-id="{{item.id}}"
+        data-nickname="{{item.nickname}}"
+        bindtap="transfer"
+      >转让所有权</button>
+      <button
+        class="small-button danger-text"
+        disabled="{{busy || loading}}"
+        data-id="{{item.id}}"
+        data-nickname="{{item.nickname}}"
+        bindtap="remove"
+      >移除</button>
+    </view>
   </view>
   <view wx:if="{{loading}}" class="empty-members">正在刷新成员状态…</view>
+
+  <view wx:if="{{!isOwner && currentMembershipId}}" class="card leave-panel">
+    <view class="section-heading">退出旅行</view>
+    <view class="muted">退出后访问权限立即失效，你创建的内容和历史记录会保留。</view>
+    <button class="secondary-button panel-button danger-text" disabled="{{busy || loading}}" bindtap="leave">退出旅行</button>
+  </view>
+  <view wx:elif="{{isOwner && !loading}}" class="owner-leave-hint">如需退出，请先选择一名有效普通成员转让所有权。</view>
 </view>

@@ -1,5 +1,8 @@
 import type { Pool, PoolClient } from 'pg';
 
+import { AuthError } from '../auth/errors.js';
+import { lockActiveUser } from '../auth/postgres-user-locks.js';
+import type { UserStatus } from '../auth/types.js';
 import { DomainError } from '../errors.js';
 import type { InvitationRecord, MemberRepository, PendingInvitation, TripMember } from './types.js';
 
@@ -126,6 +129,7 @@ export class PostgresMemberRepository implements MemberRepository {
     expiresAt: Date,
   ): Promise<InvitationRecord> {
     return inTransaction(this.pool, async (client) => {
+      await lockActiveUser(client, ownerId);
       await lockOwnedTrip(client, ownerId, tripId);
       await assertMemberCapacity(client, tripId);
       const result = await client.query<InvitationRecord>(
@@ -143,6 +147,7 @@ export class PostgresMemberRepository implements MemberRepository {
     tokenHash: string,
   ): Promise<InvitationRecord & { reused: boolean }> {
     return inTransaction(this.pool, async (client) => {
+      await lockActiveUser(client, userId);
       const result = await client.query<InvitationRow>(
         `SELECT id, trip_id, applicant_user_id, status::text AS status, expires_at
          FROM invitations WHERE token_hash = $1 FOR UPDATE`,
@@ -230,6 +235,25 @@ export class PostgresMemberRepository implements MemberRepository {
     requestId: string,
   ): Promise<{ id: string; status: 'approved' | 'rejected' }> {
     return inTransaction(this.pool, async (client) => {
+      const located = await client.query<{ applicant_user_id: string | null }>(
+        'SELECT applicant_user_id FROM invitations WHERE id = $1',
+        [invitationId],
+      );
+      if (!located.rows[0]) throw new DomainError('NOT_FOUND', '申请不存在或不可见', 404);
+      const userIds = [ownerId, located.rows[0].applicant_user_id]
+        .filter((id): id is string => Boolean(id))
+        .filter((id, index, ids) => ids.indexOf(id) === index)
+        .sort();
+      const lockedUsers = await client.query<{ id: string; status: UserStatus }>(
+        `SELECT id, status FROM users WHERE id = ANY($1::uuid[])
+         ORDER BY id FOR UPDATE`,
+        [userIds],
+      );
+      const ownerUser = lockedUsers.rows.find((row) => row.id === ownerId);
+      if (!ownerUser) throw new AuthError('UNAUTHORIZED', '用户不存在或登录已失效', 401);
+      if (ownerUser.status !== 'active') {
+        throw new AuthError('ACCOUNT_CANCELLED', '账号已注销，不能继续访问', 403);
+      }
       const result = await client.query<InvitationRow & { role: 'owner' | 'member' }>(
         `SELECT i.id, i.trip_id, i.applicant_user_id, i.status::text AS status,
                 i.expires_at, m.role
@@ -254,6 +278,10 @@ export class PostgresMemberRepository implements MemberRepository {
         throw new DomainError('INVITATION_EXPIRED', '邀请已过期', 409);
       }
       if (decision === 'approved') {
+        const applicant = lockedUsers.rows.find((row) => row.id === invitation.applicant_user_id);
+        if (applicant?.status !== 'active') {
+          throw new DomainError('USER_NOT_ACTIVE', '申请者账号不可用，无法批准加入', 409);
+        }
         await assertMemberCapacity(client, invitation.trip_id);
         const existing = await client.query(
           `SELECT 1 FROM memberships WHERE trip_id = $1 AND user_id = $2 AND active`,
@@ -371,6 +399,146 @@ export class PostgresMemberRepository implements MemberRepository {
     }));
   }
 
+  async leaveTrip(userId: string, tripId: string, requestId: string): Promise<void> {
+    await inTransaction(this.pool, async (client) => {
+      await lockActiveUser(client, userId);
+      const result = await client.query<{
+        membership_id: string;
+        role: 'owner' | 'member';
+        active: boolean;
+      }>(
+        `SELECT m.id AS membership_id, m.role::text AS role, m.active
+         FROM trips t
+         JOIN memberships m ON m.trip_id = t.id AND m.user_id = $2
+         WHERE t.id = $1 AND t.deleted_at IS NULL
+         FOR UPDATE OF t, m`,
+        [tripId, userId],
+      );
+      const membership = result.rows[0];
+      if (!membership || !membership.active) {
+        throw new DomainError('NOT_FOUND', '旅行不存在或不可见', 404);
+      }
+      if (membership.role === 'owner') {
+        throw new DomainError('OWNER_TRANSFER_REQUIRED', '请先转让旅行所有权，再退出旅行', 409);
+      }
+      await client.query(
+        `UPDATE memberships
+         SET active = false, left_at = now(), left_by = $2
+         WHERE id = $1 AND active AND role = 'member'`,
+        [membership.membership_id, userId],
+      );
+      await audit(client, {
+        tripId,
+        actorId: userId,
+        action: 'leave',
+        objectType: 'membership',
+        objectId: membership.membership_id,
+        before: { role: 'member', active: true },
+        after: { role: 'member', active: false },
+        requestId,
+      });
+    });
+  }
+
+  async transferOwnership(
+    ownerId: string,
+    tripId: string,
+    membershipId: string,
+    requestId: string,
+  ): Promise<void> {
+    await inTransaction(this.pool, async (client) => {
+      const locatedTarget = await client.query<{ user_id: string }>(
+        'SELECT user_id FROM memberships WHERE id = $1 AND trip_id = $2',
+        [membershipId, tripId],
+      );
+      const userIds = [ownerId, locatedTarget.rows[0]?.user_id]
+        .filter((id): id is string => Boolean(id))
+        .filter((id, index, ids) => ids.indexOf(id) === index)
+        .sort();
+      const lockedUsers = await client.query<{ id: string; status: UserStatus }>(
+        `SELECT id, status FROM users WHERE id = ANY($1::uuid[])
+         ORDER BY id FOR UPDATE`,
+        [userIds],
+      );
+      const ownerUser = lockedUsers.rows.find((row) => row.id === ownerId);
+      if (!ownerUser) throw new AuthError('UNAUTHORIZED', '用户不存在或登录已失效', 401);
+      if (ownerUser.status !== 'active') {
+        throw new AuthError('ACCOUNT_CANCELLED', '账号已注销，不能继续访问', 403);
+      }
+      const owned = await client.query<{
+        membership_id: string;
+        role: 'owner' | 'member';
+      }>(
+        `SELECT m.id AS membership_id, m.role::text AS role
+         FROM trips t
+         JOIN memberships m ON m.trip_id = t.id AND m.user_id = $2 AND m.active
+         WHERE t.id = $1 AND t.deleted_at IS NULL
+         FOR UPDATE OF t, m`,
+        [tripId, ownerId],
+      );
+      const currentOwner = owned.rows[0];
+      if (!currentOwner) {
+        throw new DomainError('NOT_FOUND', '旅行不存在或不可见', 404);
+      }
+      if (currentOwner.role !== 'owner') {
+        throw new DomainError('FORBIDDEN', '只有旅行所有者可以转让所有权', 403);
+      }
+      const targetResult = await client.query<{
+        id: string;
+        user_id: string;
+        role: 'owner' | 'member';
+        active: boolean;
+        user_status: UserStatus;
+      }>(
+        `SELECT m.id, m.user_id, m.role::text AS role, m.active, u.status::text AS user_status
+         FROM memberships m
+         JOIN users u ON u.id = m.user_id
+         WHERE m.id = $1 AND m.trip_id = $2
+         FOR UPDATE OF m`,
+        [membershipId, tripId],
+      );
+      const target = targetResult.rows[0];
+      if (!target || !target.active) {
+        throw new DomainError('NOT_FOUND', '目标成员不存在或已退出', 404);
+      }
+      if (target.role !== 'member' || target.user_status !== 'active') {
+        throw new DomainError('INVALID_OWNER_TRANSFER_TARGET', '只能转让给当前有效的普通成员', 409);
+      }
+      const demoted = await client.query(
+        `UPDATE memberships SET role = 'member'
+         WHERE id = $1 AND active AND role = 'owner'`,
+        [currentOwner.membership_id],
+      );
+      if (demoted.rowCount !== 1) {
+        throw new DomainError('OWNER_TRANSFER_CONFLICT', '所有权状态已变化，请刷新后重试', 409);
+      }
+      const promoted = await client.query(
+        `UPDATE memberships SET role = 'owner'
+         WHERE id = $1 AND active AND role = 'member'`,
+        [membershipId],
+      );
+      if (promoted.rowCount !== 1) {
+        throw new DomainError('OWNER_TRANSFER_CONFLICT', '所有权状态已变化，请刷新后重试', 409);
+      }
+      const snapshot = {
+        fromMembershipId: currentOwner.membership_id,
+        fromUserId: ownerId,
+        toMembershipId: target.id,
+        toUserId: target.user_id,
+      };
+      await audit(client, {
+        tripId,
+        actorId: ownerId,
+        action: 'transfer_ownership',
+        objectType: 'membership',
+        objectId: target.id,
+        before: { ...snapshot, fromRole: 'owner', toRole: 'member', active: true },
+        after: { ...snapshot, fromRole: 'member', toRole: 'owner', active: true },
+        requestId,
+      });
+    });
+  }
+
   async removeMember(
     ownerId: string,
     tripId: string,
@@ -378,6 +546,7 @@ export class PostgresMemberRepository implements MemberRepository {
     requestId: string,
   ): Promise<void> {
     await inTransaction(this.pool, async (client) => {
+      await lockActiveUser(client, ownerId);
       await lockOwnedTrip(client, ownerId, tripId);
       const result = await client.query<MemberRow>(
         `SELECT id, user_id, role::text AS role, '' AS nickname, NULL AS avatar_url,

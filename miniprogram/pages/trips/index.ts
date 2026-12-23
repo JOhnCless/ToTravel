@@ -6,6 +6,7 @@ const sections: Array<{ key: TripSection; label: string }> = [
   { key: 'completed', label: '已结束' },
   { key: 'archived', label: '已归档' },
 ];
+const trashSection = { key: 'trash' as const, label: '回收站' };
 
 function errorMessage(error: unknown): string {
   return error instanceof ApiError ? error.message : '加载失败，请稍后重试';
@@ -16,6 +17,7 @@ Page({
     title: '我的旅行',
     sections,
     section: 'active' as TripSection,
+    hasDeletedTrips: false,
     trips: [] as TripView[],
     loading: false,
     loadingMore: false,
@@ -56,12 +58,19 @@ Page({
     const section = this.data.section;
     this.setData({ loading: true, loadingMore: false, errorMessage: '' });
     try {
-      const result = await apiClient.listTrips(section);
+      const trashPreview =
+        section === 'trash'
+          ? Promise.resolve(null)
+          : apiClient.listTrips('trash', undefined, 1).catch(() => null);
+      const [result, trash] = await Promise.all([apiClient.listTrips(section), trashPreview]);
       if (generation !== this.loadGeneration) return;
+      const hasDeletedTrips = section === 'trash' || Boolean(trash?.data.length);
       this.setData({
         trips: result.data.map(toTripView),
         hasMore: result.page.hasMore,
         nextCursor: result.page.nextCursor,
+        hasDeletedTrips,
+        sections: hasDeletedTrips ? [...sections, trashSection] : sections,
         errorMessage: '',
       });
     } catch (error) {
@@ -107,11 +116,17 @@ Page({
 
   handleSection(event: WechatMiniprogram.TouchEvent) {
     const section = String(event.currentTarget.dataset.section) as TripSection;
-    if (!sections.some((item) => item.key === section) || section === this.data.section) return;
+    if (
+      ![...sections, trashSection].some((item) => item.key === section) ||
+      section === this.data.section
+    ) {
+      return;
+    }
     const emptyTexts: Record<TripSection, string> = {
       active: '还没有当前旅行，从一次新出发开始吧。',
       completed: '还没有已结束的旅行。',
       archived: '归档的旅行会出现在这里。',
+      trash: '你删除的整个旅行会在这里保留 30 天。',
     };
     this.setData({
       section,
@@ -131,7 +146,8 @@ Page({
   openTrip(event: WechatMiniprogram.TouchEvent) {
     const tripId = String(event.currentTarget.dataset.tripId || '');
     if (!tripId) return;
-    wx.navigateTo({ url: `/pages/trip-detail/index?tripId=${encodeURIComponent(tripId)}` });
+    const page = this.data.section === 'trash' ? 'trash' : 'trip-detail';
+    wx.navigateTo({ url: `/pages/${page}/index?tripId=${encodeURIComponent(tripId)}` });
   },
 
   createTrip() {

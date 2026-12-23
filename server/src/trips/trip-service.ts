@@ -198,8 +198,8 @@ export class TripService {
     }
   }
 
-  async restoreTrip(userId: string, tripId: string): Promise<Trip> {
-    const result = await this.trips.restoreTrip(userId, tripId);
+  async restoreTrip(userId: string, tripId: string, requestId?: string): Promise<Trip> {
+    const result = await this.trips.restoreTrip(userId, tripId, requestId);
     if (result.status === 'not_found') {
       throw new TripError('NOT_FOUND', '旅行不存在、不可见或已超过恢复期限', 404);
     }

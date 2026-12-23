@@ -26,7 +26,19 @@ export interface ProfileInput {
   avatarUrl?: string;
 }
 
-export type TripSection = 'active' | 'completed' | 'archived';
+export interface CancellationOwnedTrip {
+  tripId: string;
+  name: string;
+  activeMemberCount: number;
+  requiredAction: 'transfer' | 'delete';
+}
+
+export interface CancellationPreflight {
+  canCancel: boolean;
+  ownedTrips: CancellationOwnedTrip[];
+}
+
+export type TripSection = 'active' | 'completed' | 'archived' | 'trash';
 export type TripDateStatus = 'upcoming' | 'ongoing' | 'completed';
 
 export interface TripInput {
@@ -56,6 +68,52 @@ export interface TripListPage {
     nextCursor: string | null;
     hasMore: boolean;
   };
+}
+
+export type TrashObjectType = 'activity' | 'checkin';
+
+export interface TrashActor {
+  id: string;
+  nickname: string;
+  avatarUrl: string | null;
+}
+
+export interface TrashItem {
+  objectType: TrashObjectType;
+  objectId: string;
+  tripId: string;
+  title: string;
+  tripDayId: string | null;
+  activityId: string | null;
+  checkinType: 'food' | 'attraction' | null;
+  status: 'draft' | 'published' | null;
+  deletedAt: string;
+  deletedBy: TrashActor | null;
+  purgeAfter: string;
+}
+
+export interface TrashTripEntry {
+  objectType: 'trip';
+  objectId: string;
+  name: string;
+  destinationName: string;
+  startDate: string;
+  endDate: string;
+  deletedAt: string;
+  deletedBy: TrashActor | null;
+  purgeAfter: string;
+}
+
+export interface TrashPage {
+  trip: TrashTripEntry | null;
+  data: TrashItem[];
+  page: { nextCursor: string | null; hasMore: boolean };
+}
+
+export interface ListTrashOptions {
+  objectType?: TrashObjectType;
+  cursor?: string;
+  limit?: number;
 }
 
 export type HistoryObjectType =
@@ -125,6 +183,20 @@ export interface GetTimelineOptions {
   to?: string;
   cursor?: string;
   limit?: number;
+}
+
+export interface TripStats {
+  days: number;
+  cities: number;
+  places: number;
+  checkins: number;
+  photos: number;
+  foodCheckins: number;
+}
+
+export interface GetTripStatsOptions {
+  from?: string;
+  to?: string;
 }
 
 export interface Activity {
@@ -319,6 +391,23 @@ export interface TripMapMarker {
   longitude: number;
 }
 
+export interface TripMapPolylinePoint {
+  id: string;
+  objectId: string;
+  occurredAt: string;
+  latitude: number;
+  longitude: number;
+}
+
+export interface TripMap {
+  data: TripMapMarker[];
+  polyline: {
+    coordinateSystem: 'GCJ-02';
+    isActualTrack: false;
+    points: TripMapPolylinePoint[];
+  };
+}
+
 export interface StorageAdapter {
   get(key: string): unknown;
   set(key: string, value: unknown): void;
@@ -484,6 +573,18 @@ export class ApiClient {
     return this.request<AuthUser>('/me', { method: 'PATCH', data: input });
   }
 
+  getCancellationPreflight(): Promise<CancellationPreflight> {
+    return this.request<CancellationPreflight>('/me/cancel/preflight');
+  }
+
+  async cancelAccount(): Promise<void> {
+    await this.request<void>('/me/cancel', {
+      method: 'POST',
+      data: { confirmation: '注销账号' },
+    });
+    this.clearSession();
+  }
+
   listTrips(section: TripSection, cursor?: string, limit = 20): Promise<TripListPage> {
     const query = [`section=${encodeURIComponent(section)}`, `limit=${limit}`];
     if (cursor) {
@@ -525,6 +626,22 @@ export class ApiClient {
     return this.request<Trip>(`/trips/${encodeURIComponent(tripId)}/restore`, { method: 'POST' });
   }
 
+  listTrash(tripId: string, options: ListTrashOptions = {}): Promise<TrashPage> {
+    const query = [`limit=${options.limit ?? 20}`];
+    if (options.objectType) query.push(`objectType=${options.objectType}`);
+    if (options.cursor) query.push(`cursor=${encodeURIComponent(options.cursor)}`);
+    return this.request<TrashPage>(`/trips/${encodeURIComponent(tripId)}/trash?${query.join('&')}`);
+  }
+
+  restoreTrashObject(
+    objectType: TrashObjectType,
+    objectId: string,
+  ): Promise<{ objectType: TrashObjectType; objectId: string; tripId: string; version: number }> {
+    return this.request(`/trash/${objectType}/${encodeURIComponent(objectId)}/restore`, {
+      method: 'POST',
+    });
+  }
+
   getTripDays(tripId: string): Promise<TripDay[]> {
     return this.request<TripDay[]>(`/trips/${encodeURIComponent(tripId)}/days`);
   }
@@ -547,6 +664,14 @@ export class ApiClient {
     return this.request<TimelinePage>(
       `/trips/${encodeURIComponent(tripId)}/timeline?${query.join('&')}`,
     );
+  }
+
+  getTripStats(tripId: string, options: GetTripStatsOptions = {}): Promise<TripStats> {
+    const query: string[] = [];
+    if (options.from) query.push(`from=${encodeURIComponent(options.from)}`);
+    if (options.to) query.push(`to=${encodeURIComponent(options.to)}`);
+    const suffix = query.length > 0 ? `?${query.join('&')}` : '';
+    return this.request<TripStats>(`/trips/${encodeURIComponent(tripId)}/stats${suffix}`);
   }
 
   createInvitation(tripId: string): Promise<InvitationCreation> {
@@ -588,6 +713,17 @@ export class ApiClient {
     return this.request<{ data: TripMember[] }>(
       `/trips/${encodeURIComponent(tripId)}/members`,
     ).then((result) => result.data);
+  }
+
+  leaveTrip(tripId: string): Promise<void> {
+    return this.request<void>(`/trips/${encodeURIComponent(tripId)}/leave`, { method: 'POST' });
+  }
+
+  transferOwnership(tripId: string, membershipId: string): Promise<void> {
+    return this.request<void>(`/trips/${encodeURIComponent(tripId)}/owner-transfer`, {
+      method: 'POST',
+      data: { membershipId },
+    });
   }
 
   removeMember(tripId: string, membershipId: string): Promise<void> {
@@ -649,8 +785,8 @@ export class ApiClient {
     return this.request<Place>('/places', { method: 'POST', data: input });
   }
 
-  getTripMap(tripId: string): Promise<{ data: TripMapMarker[] }> {
-    return this.request<{ data: TripMapMarker[] }>(`/trips/${encodeURIComponent(tripId)}/map`);
+  getTripMap(tripId: string): Promise<TripMap> {
+    return this.request<TripMap>(`/trips/${encodeURIComponent(tripId)}/map`);
   }
 
   createCheckin(tripId: string, input: CheckinInput, idempotencyKey: string): Promise<Checkin> {
@@ -752,6 +888,10 @@ export class ApiClient {
     try {
       return await this.rawRequest<T>(path, options, tokens?.accessToken);
     } catch (error) {
+      if (error instanceof ApiError && error.code === 'ACCOUNT_CANCELLED') {
+        this.clearSession();
+        throw error;
+      }
       if (!authenticate || !(error instanceof ApiError) || error.statusCode !== 401) {
         throw error;
       }
@@ -759,7 +899,10 @@ export class ApiClient {
       try {
         return await this.rawRequest<T>(path, options, rotated.accessToken);
       } catch (retryError) {
-        if (retryError instanceof ApiError && retryError.statusCode === 401) {
+        if (
+          retryError instanceof ApiError &&
+          (retryError.statusCode === 401 || retryError.code === 'ACCOUNT_CANCELLED')
+        ) {
           this.clearSession();
         }
         throw retryError;

@@ -15,6 +15,8 @@ const expectedTables = [
   'checkin_companions',
   'audit_events',
   'idempotency_records',
+  'cleanup_runs',
+  'cleanup_failures',
 ] as const;
 
 async function main() {

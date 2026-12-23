@@ -1,0 +1,61 @@
+<view class="page">
+  <view class="page-header">
+    <view class="eyebrow">30 天恢复保护</view>
+    <view class="page-title">回收站</view>
+    <view class="page-subtitle">仅旅行所有者可查看和恢复；到期内容不会出现在这里。</view>
+  </view>
+
+  <view class="trash-categories" role="tablist" aria-label="回收站分类">
+    <view
+      wx:for="{{categories}}"
+      wx:key="key"
+      class="trash-category {{objectType === item.key ? 'active' : ''}}"
+      data-type="{{item.key}}"
+      bindtap="handleCategory"
+      role="tab"
+      aria-selected="{{objectType === item.key}}"
+    >{{item.label}}</view>
+  </view>
+
+  <view wx:if="{{errorMessage}}" class="trash-error" role="alert">
+    <view>{{errorMessage}}</view>
+    <button disabled="{{loading || loadingMore || restoringId}}" bindtap="retry">重试</button>
+  </view>
+
+  <view wx:if="{{loading && !loaded}}" class="trash-state">正在加载回收站…</view>
+
+  <view wx:if="{{trip && !objectType}}" class="trash-card trip-trash-card">
+    <view class="trash-kind">整个旅行</view>
+    <view class="trash-title">{{trip.name}}</view>
+    <view class="trash-meta">{{trip.destinationName}} · {{trip.startDate}} 至 {{trip.endDate}}</view>
+    <view class="trash-meta">由 {{trip.deletedByName}} 删除 · {{trip.remainingText}}</view>
+    <button class="primary-button restore-button" disabled="{{restoringId}}" bindtap="confirmRestoreTrip">
+      {{restoringId === trip.objectId ? '正在恢复…' : '恢复整个旅行'}}
+    </button>
+  </view>
+
+  <view wx:for="{{items}}" wx:key="objectId" class="trash-card">
+    <view class="trash-card-heading">
+      <view class="trash-kind">{{item.typeLabel}}</view>
+      <view wx:if="{{item.status === 'draft'}}" class="tag">草稿</view>
+    </view>
+    <view class="trash-title">{{item.title}}</view>
+    <view class="trash-meta">由 {{item.deletedByName}} 删除于 {{item.deletedAt}}</view>
+    <view class="trash-remaining">{{item.remainingText}}</view>
+    <button
+      class="primary-button restore-button"
+      disabled="{{restoringId}}"
+      data-id="{{item.objectId}}"
+      bindtap="confirmRestoreItem"
+    >{{restoringId === item.objectId ? '正在恢复…' : '恢复'}}</button>
+  </view>
+
+  <view wx:if="{{loaded && !loading && !errorMessage && !trip && items.length === 0}}" class="trash-state trash-empty">
+    <view class="empty-title">回收站是空的</view>
+    <view>删除的活动、打卡或旅行会在这里保留 30 天。</view>
+  </view>
+
+  <view wx:if="{{loadingMore}}" class="trash-state">正在加载更多…</view>
+  <button wx:elif="{{hasMore}}" class="secondary-button load-more" disabled="{{restoringId}}" bindtap="loadMore">加载更多</button>
+  <view wx:elif="{{items.length > 0}}" class="trash-end">已经到底了</view>
+</view>

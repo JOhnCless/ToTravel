@@ -35,7 +35,7 @@ function toAuthUser(row: UserRow): AuthUser {
 
 function assertActive(user: AuthUser): AuthUser {
   if (user.status !== 'active') {
-    throw new AuthError('FORBIDDEN', '账号已注销，不能继续登录或访问', 403);
+    throw new AuthError('ACCOUNT_CANCELLED', '账号已注销，不能继续登录或访问', 403);
   }
   return user;
 }
@@ -86,10 +86,13 @@ export class PostgresUserRepository implements UserRepository {
              SET nickname = COALESCE($2, nickname),
                  avatar_url = COALESCE($3, avatar_url),
                  updated_at = now()
-             WHERE id = $1
+             WHERE id = $1 AND status = 'active'
              RETURNING id, nickname, avatar_url, status, created_at, updated_at`,
             [user.id, input.nickname ?? null, input.avatarUrl ?? null],
           );
+          if (!updated.rows[0]) {
+            throw new AuthError('ACCOUNT_CANCELLED', '账号已注销，不能继续登录', 403);
+          }
           return toAuthUser(updated.rows[0]);
         }
         return user;
@@ -129,13 +132,13 @@ export class PostgresUserRepository implements UserRepository {
        SET nickname = COALESCE($2, nickname),
            avatar_url = COALESCE($3, avatar_url),
            updated_at = now()
-       WHERE id = $1
+       WHERE id = $1 AND status = 'active'
        RETURNING id, nickname, avatar_url, status, created_at, updated_at`,
       [userId, input.nickname ?? null, input.avatarUrl ?? null],
     );
     if (!result.rows[0]) {
-      throw new AuthError('UNAUTHORIZED', '用户不存在或登录已失效', 401);
+      return this.findActiveUserById(userId);
     }
-    return assertActive(toAuthUser(result.rows[0]));
+    return toAuthUser(result.rows[0]);
   }
 }

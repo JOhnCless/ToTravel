@@ -173,6 +173,20 @@ describe('小程序 API 客户端', () => {
     assert.equal(client.hasSession(), false);
   });
 
+  it('已注销账号 403 清除会话，普通权限 403 不误清', async () => {
+    const cancelled = createHarness((options) => {
+      success(options, apiError('ACCOUNT_CANCELLED'), 403);
+    });
+    await assert.rejects(cancelled.client.getMe());
+    assert.equal(cancelled.storage.get(SESSION_STORAGE_KEY), undefined);
+
+    const forbidden = createHarness((options) => {
+      success(options, apiError('FORBIDDEN'), 403);
+    });
+    await assert.rejects(forbidden.client.getMe());
+    assert.deepEqual(forbidden.storage.get(SESSION_STORAGE_KEY), initialTokens);
+  });
+
   it('普通网络失败不刷新也不丢弃现有会话', async () => {
     const { client, storage } = createHarness((options) => {
       assert.equal(options.url.endsWith('/me'), true);
@@ -368,6 +382,82 @@ describe('W05 历史与时间线 API', () => {
     );
     assert.equal(result.data[0].id, '9007199254740993');
     assert.equal(result, response);
+  });
+
+  it('回收站编码分类和游标，活动与打卡恢复走通用接口', async () => {
+    const requests: WxRequestOptions[] = [];
+    const { client } = createHarness((options) => {
+      requests.push(options);
+      success(options, { data: [], page: { nextCursor: null, hasMore: false }, trip: null });
+    });
+    await client.listTrash('trip/1', { objectType: 'checkin', cursor: 'next/+', limit: 20 });
+    await client.restoreTrashObject('activity', 'activity/1');
+    assert.equal(
+      requests[0].url,
+      'http://api.test/trips/trip%2F1/trash?limit=20&objectType=checkin&cursor=next%2F%2B',
+    );
+    assert.equal(requests[1].url, 'http://api.test/trash/activity/activity%2F1/restore');
+    assert.equal(requests[1].method, 'POST');
+  });
+
+  it('统计使用真实 tripId 和可选含首尾日期范围', async () => {
+    const requests: WxRequestOptions[] = [];
+    const response = { days: 3, cities: 2, places: 4, checkins: 5, photos: 6, foodCheckins: 2 };
+    const { client } = createHarness((options) => {
+      requests.push(options);
+      success(options, response);
+    });
+    assert.deepEqual(await client.getTripStats('trip/1'), response);
+    await client.getTripStats('trip/1', { from: '2027-01-01', to: '2027-01-01' });
+    assert.equal(requests[0].url, 'http://api.test/trips/trip%2F1/stats');
+    assert.equal(
+      requests[1].url,
+      'http://api.test/trips/trip%2F1/stats?from=2027-01-01&to=2027-01-01',
+    );
+  });
+
+  it('退出与所有权转让使用当前旅行路径和严格请求体', async () => {
+    const requests: WxRequestOptions[] = [];
+    const { client } = createHarness((options) => {
+      requests.push(options);
+      success(options, undefined, 204);
+    });
+    await client.leaveTrip('trip/1');
+    await client.transferOwnership('trip/1', 'member/2');
+    assert.equal(requests[0].url, 'http://api.test/trips/trip%2F1/leave');
+    assert.equal(requests[0].method, 'POST');
+    assert.equal(requests[0].data, undefined);
+    assert.equal(requests[1].url, 'http://api.test/trips/trip%2F1/owner-transfer');
+    assert.equal(requests[1].method, 'POST');
+    assert.deepEqual(requests[1].data, { membershipId: 'member/2' });
+  });
+
+  it('注销预检与严格确认只使用当前会话，成功才清除本机会话', async () => {
+    const requests: WxRequestOptions[] = [];
+    const { client, storage } = createHarness((options) => {
+      requests.push(options);
+      if (options.url.endsWith('/me/cancel/preflight')) {
+        success(options, { canCancel: true, ownedTrips: [] });
+      } else {
+        success(options, undefined, 204);
+      }
+    });
+    assert.deepEqual(await client.getCancellationPreflight(), {
+      canCancel: true,
+      ownedTrips: [],
+    });
+    await client.cancelAccount();
+    assert.equal(requests[0].url, 'http://api.test/me/cancel/preflight');
+    assert.equal(requests[1].url, 'http://api.test/me/cancel');
+    assert.equal(requests[1].method, 'POST');
+    assert.deepEqual(requests[1].data, { confirmation: '注销账号' });
+    assert.equal(storage.get(SESSION_STORAGE_KEY), undefined);
+
+    const failed = createHarness((options) => {
+      success(options, apiError('OWNER_TRANSFER_REQUIRED'), 409);
+    });
+    await assert.rejects(failed.client.cancelAccount());
+    assert.deepEqual(failed.storage.get(SESSION_STORAGE_KEY), initialTokens);
   });
 
   it('时间线使用日期范围和游标，不改写或生成记录', async () => {

@@ -53,5 +53,5 @@
   <button wx:elif="{{hasMore}}" class="secondary-button more-button" bindtap="loadMore">加载更多</button>
   <view wx:elif="{{trips.length > 0}}" class="pagination-state">已经到底了</view>
 
-  <button class="primary-button create-button" bindtap="createTrip">＋ 创建旅行</button>
+  <button wx:if="{{section !== 'trash'}}" class="primary-button create-button" bindtap="createTrip">＋ 创建旅行</button>
 </view>

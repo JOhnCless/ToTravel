@@ -85,3 +85,71 @@
   color: #66706f;
   font-size: 24rpx;
 }
+
+.avatar-image {
+  display: block;
+}
+
+.form-card,
+.cancel-panel {
+  padding: 28rpx 30rpx;
+  border: 1rpx solid #e7e3dc;
+  border-radius: 24rpx;
+  background: #ffffff;
+}
+
+.field-label {
+  margin: 12rpx 0;
+  color: #4a5b57;
+  font-size: 25rpx;
+  font-weight: 600;
+}
+
+.field-input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 76rpx;
+  padding: 16rpx 20rpx;
+  border: 1rpx solid #d9dfdc;
+  border-radius: 14rpx;
+  background: #fafbf9;
+  font-size: 27rpx;
+}
+
+.trip-row {
+  cursor: pointer;
+}
+
+.danger-button {
+  color: #ffffff;
+  background: #a33a32;
+}
+
+.cancel-panel {
+  margin-top: 28rpx;
+  border-color: #e5b8b2;
+}
+
+.cancel-trip {
+  margin-top: 16rpx;
+  padding: 18rpx;
+  border-radius: 14rpx;
+  color: #75332e;
+  background: #fff3f1;
+  font-size: 25rpx;
+  line-height: 1.6;
+}
+
+.confirmation-input {
+  margin-top: 22rpx;
+}
+
+.success-card {
+  margin-top: 20rpx;
+  padding: 22rpx 26rpx;
+  border: 1rpx solid #b8d8c8;
+  border-radius: 18rpx;
+  color: #256447;
+  background: #eff9f3;
+  font-size: 24rpx;
+}

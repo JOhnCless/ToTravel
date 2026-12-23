@@ -17,6 +17,8 @@ export type MemberRoutesService = Pick<
   | 'respond'
   | 'revoke'
   | 'listMembers'
+  | 'leaveTrip'
+  | 'transferOwnership'
   | 'removeMember'
 >;
 
@@ -25,6 +27,7 @@ const invitationParamsSchema = z.object({ invitationId: z.string().uuid() }).str
 const memberParamsSchema = tripParamsSchema.extend({ membershipId: z.string().uuid() }).strict();
 const applySchema = z.object({ token: z.string().min(1).max(128) }).strict();
 const respondSchema = z.object({ decision: z.enum(['approved', 'rejected']) }).strict();
+const ownerTransferSchema = z.object({ membershipId: z.string().uuid() }).strict();
 
 function parse<T>(schema: z.ZodType<T>, value: unknown): T {
   const result = schema.safeParse(value);
@@ -85,6 +88,21 @@ export function registerMemberRoutes(
     const { tripId } = parse(tripParamsSchema, request.params);
     const user = requiredAuthContext(request).user;
     return reply.send({ data: await members.listMembers(user.id, tripId) });
+  });
+
+  app.post('/trips/:tripId/leave', { preHandler: authorize }, async (request, reply) => {
+    const { tripId } = parse(tripParamsSchema, request.params);
+    const user = requiredAuthContext(request).user;
+    await members.leaveTrip(user.id, tripId, request.id);
+    return reply.code(204).send();
+  });
+
+  app.post('/trips/:tripId/owner-transfer', { preHandler: authorize }, async (request, reply) => {
+    const { tripId } = parse(tripParamsSchema, request.params);
+    const { membershipId } = parse(ownerTransferSchema, request.body);
+    const user = requiredAuthContext(request).user;
+    await members.transferOwnership(user.id, tripId, membershipId, request.id);
+    return reply.code(204).send();
   });
 
   app.delete(

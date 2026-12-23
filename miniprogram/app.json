@@ -12,7 +12,8 @@
     "pages/activity-form/index",
     "pages/place-picker/index",
     "pages/trip-history/index",
-    "pages/timeline/index"
+    "pages/timeline/index",
+    "pages/trash/index"
   ],
   "window": {
     "navigationBarBackgroundColor": "#f7f5f0",

@@ -61,6 +61,13 @@ export interface MemberRepository {
     requestId: string,
   ): Promise<{ id: string; status: 'revoked' }>;
   listMembers(userId: string, tripId: string): Promise<TripMember[]>;
+  leaveTrip(userId: string, tripId: string, requestId: string): Promise<void>;
+  transferOwnership(
+    ownerId: string,
+    tripId: string,
+    membershipId: string,
+    requestId: string,
+  ): Promise<void>;
   removeMember(
     ownerId: string,
     tripId: string,

@@ -62,7 +62,7 @@ describe('鉴权与本人资料接口', () => {
     },
     async authenticate(accessToken) {
       if (accessToken === 'cancelled-access-token') {
-        throw new AuthError('FORBIDDEN', '账号已注销，不能继续访问', 403);
+        throw new AuthError('ACCOUNT_CANCELLED', '账号已注销，不能继续访问', 403);
       }
       if (accessToken !== 'valid-access-token') {
         throw new AuthError('UNAUTHORIZED', '登录凭据无效', 401);
@@ -233,7 +233,7 @@ describe('鉴权与本人资料接口', () => {
       headers: { authorization: 'Bearer cancelled-access-token' },
     });
     assert.equal(cancelled.statusCode, 403);
-    assert.equal(cancelled.json().error.code, 'FORBIDDEN');
+    assert.equal(cancelled.json().error.code, 'ACCOUNT_CANCELLED');
   });
 
   it('刷新过期返回 SESSION_EXPIRED，退出返回 204', async () => {

@@ -2,55 +2,62 @@
   <view class="page-header">
     <view class="eyebrow">FOOTPRINT</view>
     <view class="page-title">旅行足迹</view>
-    <view class="page-subtitle">地点标记与连线，记录每一次真实到访。</view>
+    <view class="page-subtitle">按旅行核对真实地点、打卡与照片统计。</view>
   </view>
 
-  <view class="footprint-hero">
-    <view class="footprint-orbit orbit-one"></view>
-    <view class="footprint-orbit orbit-two"></view>
-    <view class="map-pin pin-one"></view>
-    <view class="map-pin pin-two"></view>
-    <view class="map-pin pin-three"></view>
-    <view class="footprint-center">2 座城市</view>
+  <view class="filter-card">
+    <view class="filter-label">选择旅行</view>
+    <picker
+      range="{{tripNames}}"
+      value="{{selectedTripIndex}}"
+      disabled="{{loadingTrips || trips.length === 0}}"
+      bindchange="selectTrip"
+    >
+      <view class="trip-picker">{{selectedTripIndex >= 0 ? tripNames[selectedTripIndex] : '暂无可查看的旅行'}}</view>
+    </picker>
+    <view class="date-filters">
+      <picker mode="date" value="{{from}}" bindchange="changeFrom" disabled="{{!tripId}}">
+        <view class="date-picker"><text class="date-label">从</text>{{from || '开始日期'}}</view>
+      </picker>
+      <picker mode="date" value="{{to}}" bindchange="changeTo" disabled="{{!tripId}}">
+        <view class="date-picker"><text class="date-label">至</text>{{to || '结束日期'}}</view>
+      </picker>
+      <button class="clear-filter" bindtap="clearRange" disabled="{{!from && !to}}">清除</button>
+    </view>
+    <view class="filter-note">日期包含首尾；旅行天数始终按完整旅行起止日期计算。</view>
   </view>
 
-  <view class="stats-grid">
-    <view class="stat-card">
-      <view class="summary-value">2</view>
-      <view class="summary-label">段旅行</view>
-    </view>
-    <view class="stat-card">
-      <view class="summary-value">9</view>
-      <view class="summary-label">个地点</view>
-    </view>
-    <view class="stat-card">
-      <view class="summary-value">18</view>
-      <view class="summary-label">次打卡</view>
-    </view>
-    <view class="stat-card">
-      <view class="summary-value">64</view>
-      <view class="summary-label">张照片</view>
-    </view>
+  <view wx:if="{{loadingTrips}}" class="footprint-state">正在加载旅行…</view>
+  <view wx:if="{{errorMessage}}" class="footprint-error" role="alert">
+    <view>{{errorMessage}}</view>
+    <button disabled="{{loadingTrips || loadingStats}}" bindtap="retry">重试</button>
   </view>
+  <view wx:if="{{!loadingTrips && !errorMessage && trips.length === 0}}" class="footprint-state empty-state">
+    <view class="empty-title">还没有可回看的旅行</view>
+    <view>创建或加入旅行后，即可在这里查看统计。</view>
+  </view>
+  <view wx:if="{{tripId && loadingStats}}" class="footprint-state">正在汇总真实记录…</view>
 
-  <view class="section-title">最近到访</view>
-  <view class="card city-row">
-    <view class="city-dot hangzhou"></view>
-    <view class="city-info">
-      <view class="city-name">杭州</view>
-      <view class="city-meta">西湖、灵隐寺、龙井村</view>
+  <block wx:if="{{tripId && stats && !errorMessage}}">
+    <view class="footprint-hero">
+      <view class="footprint-orbit orbit-one"></view>
+      <view class="footprint-orbit orbit-two"></view>
+      <view class="footprint-center">{{stats.cities}} 座到访城市</view>
     </view>
-    <view class="city-count">6 次</view>
-  </view>
-  <view class="card city-row">
-    <view class="city-dot chongqing"></view>
-    <view class="city-info">
-      <view class="city-name">重庆</view>
-      <view class="city-meta">洪崖洞、山城步道、解放碑</view>
-    </view>
-    <view class="city-count">12 次</view>
-  </view>
 
-  <button class="primary-button map-button" bindtap="openMap">查看足迹地图原型</button>
-  <view class="prototype-note">示例统计与地点均为原型数据</view>
+    <view class="stats-grid">
+      <view class="stat-card"><view class="summary-value">{{stats.days}}</view><view class="summary-label">旅行天数</view></view>
+      <view class="stat-card"><view class="summary-value">{{stats.cities}}</view><view class="summary-label">到访城市</view></view>
+      <view class="stat-card"><view class="summary-value">{{stats.places}}</view><view class="summary-label">去重地点</view></view>
+      <view class="stat-card"><view class="summary-value">{{stats.checkins}}</view><view class="summary-label">已发布打卡</view></view>
+      <view class="stat-card"><view class="summary-value">{{stats.photos}}</view><view class="summary-label">已上传照片</view></view>
+      <view class="stat-card"><view class="summary-value">{{stats.foodCheckins}}</view><view class="summary-label">美食打卡</view></view>
+    </view>
+
+    <view wx:if="{{emptyStats}}" class="footprint-state inline-empty">当前时间范围内还没有地点或已发布打卡，六项统计仍按真实数据展示为 0。</view>
+    <view class="button-row detail-actions">
+      <button class="secondary-button" bindtap="openTimeline">时间线明细</button>
+      <button class="primary-button" bindtap="openMap">足迹地图明细</button>
+    </view>
+  </block>
 </view>

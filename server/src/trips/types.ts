@@ -119,7 +119,7 @@ export interface TripRepository {
     version: number,
     requestId?: string,
   ): Promise<DeleteTripRecordResult>;
-  restoreTrip(userId: string, tripId: string): Promise<RestoreTripRecordResult>;
+  restoreTrip(userId: string, tripId: string, requestId?: string): Promise<RestoreTripRecordResult>;
 }
 
 export class TripError extends Error {

@@ -5,39 +5,86 @@
   </view>
 
   <view class="profile-card">
-    <view class="avatar">{{avatarText}}</view>
+    <image wx:if="{{avatarUrl}}" class="avatar avatar-image" src="{{avatarUrl}}" mode="aspectFill" />
+    <view wx:else class="avatar">{{avatarText}}</view>
     <view class="profile-copy">
       <view class="profile-name">{{nickname}}</view>
-      <view class="profile-status">{{loggedIn ? '已连接 ToTravel 账户' : '登录后同步本人资料与旅行数据'}}</view>
+      <view class="profile-status">{{loggedIn ? '本人资料与参与旅行' : '登录后同步本人资料与旅行数据'}}</view>
     </view>
     <view class="tag">{{loggedIn ? '已登录' : '未登录'}}</view>
   </view>
 
   <view wx:if="{{errorMessage}}" class="error-card" role="alert">{{errorMessage}}</view>
+  <view wx:if="{{successMessage}}" class="success-card" role="status">{{successMessage}}</view>
 
-  <button
-    wx:if="{{!loggedIn}}"
-    class="primary-button auth-button"
-    bindtap="handleLogin"
-    disabled="{{loading}}"
-  >{{loading ? '正在连接…' : '微信登录'}}</button>
-  <button
-    wx:else
-    class="secondary-button auth-button"
-    bindtap="handleLogout"
-    disabled="{{loading}}"
-  >{{loading ? '正在同步…' : '退出登录'}}</button>
+  <button wx:if="{{!loggedIn}}" class="primary-button auth-button" bindtap="handleLogin" disabled="{{loading}}">
+    {{loading ? '正在连接…' : '微信登录'}}
+  </button>
+  <button wx:else class="secondary-button auth-button" bindtap="handleLogout" disabled="{{loading}}">退出登录</button>
 
-  <view class="section-title">账号与数据</view>
-  <view class="settings-list">
-    <view class="setting-row" wx:for="{{features}}" wx:key="title">
-      <view class="setting-title">{{item.title}}</view>
-      <view class="setting-description">{{item.description}}</view>
+  <block wx:if="{{loggedIn}}">
+    <view class="section-title">个人资料</view>
+    <view class="form-card">
+      <view class="field-label">昵称</view>
+      <input class="field-input" value="{{nickname}}" maxlength="40" bindinput="handleNicknameInput" />
+      <view class="field-label">头像 URL（可选）</view>
+      <input class="field-input" value="{{avatarUrl}}" placeholder="https://…" bindinput="handleAvatarInput" />
+      <button class="primary-button auth-button" bindtap="saveProfile" disabled="{{saving}}">
+        {{saving ? '正在保存…' : '保存资料'}}
+      </button>
     </view>
+
+    <view class="section-title">参与旅行</view>
+    <view wx:if="{{tripsLoading}}" class="setting-description">正在读取旅行…</view>
+    <view wx:elif="{{trips.length === 0}}" class="setting-description">暂未参与旅行</view>
+    <view wx:else class="settings-list">
+      <view class="setting-row trip-row" wx:for="{{trips}}" wx:key="id" data-id="{{item.id}}" bindtap="openTrip">
+        <view class="setting-title">{{item.name}}</view>
+        <view class="setting-description">{{item.destinationName}} · {{item.startDate}} 至 {{item.endDate}}</view>
+      </view>
+    </view>
+    <button wx:if="{{hasMoreTrips}}" class="secondary-button auth-button" bindtap="loadMoreTrips" disabled="{{loadingMore}}">
+      {{loadingMore ? '正在加载…' : '加载更多旅行'}}
+    </button>
+
+    <view class="section-title">账号与隐私</view>
+    <view class="settings-list">
+      <view class="setting-row">
+        <view class="setting-title">注销账号</view>
+        <view class="setting-description">先处理本人所有的旅行；个人打卡进入 30 天清理链路，共同行程保留。</view>
+        <button class="danger-button auth-button" bindtap="prepareCancellation" disabled="{{cancelLoading}}">
+          {{cancelLoading ? '正在预检…' : '注销预检'}}
+        </button>
+      </view>
+      <view class="setting-row">
+        <view class="setting-title">关于 ToTravel</view>
+        <view class="setting-description">版本 0.1.0 · 多人旅行记录与回顾</view>
+      </view>
+    </view>
+  </block>
+
+  <view wx:if="{{cancelVisible && cancelPreflight}}" class="cancel-panel">
+    <view class="privacy-title">注销预检结果</view>
+    <block wx:if="{{!cancelPreflight.canCancel}}">
+      <view class="privacy-copy">以下旅行仍由你所有，请先逐项处理：</view>
+      <view wx:for="{{cancelPreflight.ownedTrips}}" wx:key="tripId" class="cancel-trip">
+        <view>{{item.name}} · 有效成员 {{item.activeMemberCount}} 人</view>
+        <view>{{item.requiredAction === 'transfer' ? '请先转让所有权' : '仅剩你一人，请先删除旅行'}}</view>
+      </view>
+      <view class="privacy-copy">已删除或已到期的旅行不列入预检，继续由既有回收站／到期清理链路处理。</view>
+    </block>
+    <block wx:else>
+      <view class="privacy-copy">注销不可撤销。个人打卡及本轮关联照片将进入既有清理链路；会话立即撤销，历史显示为已注销用户。</view>
+      <input class="field-input confirmation-input" value="{{confirmation}}" placeholder="输入：注销账号" bindinput="handleConfirmationInput" />
+      <button class="danger-button auth-button" bindtap="confirmCancellation" disabled="{{cancelling || confirmation !== '注销账号'}}">
+        {{cancelling ? '正在注销…' : '确认注销'}}
+      </button>
+    </block>
+    <button class="secondary-button auth-button" bindtap="closeCancellation" disabled="{{cancelling}}">关闭</button>
   </view>
 
   <view class="privacy-card">
     <view class="privacy-title">私密，由你掌握</view>
-    <view class="privacy-copy">登录令牌仅保存于当前微信客户端，本机不保存 openid 或 session_key；退出或刷新失败会清除本机会话。旅行内容仅成员可见，回收站保留 30 天。</view>
+    <view class="privacy-copy">本机仅保存登录会话。旅行内容仅成员可见，回收站保留 30 天；注销后同一微信身份不能再次登录。</view>
   </view>
 </view>

@@ -83,6 +83,31 @@ describe('历史响应投影与游标', () => {
     );
   });
 
+  it('成员退出与转让只投影角色、状态和双方必要快照', () => {
+    assert.deepEqual(
+      projectSummary('membership', {
+        fromMembershipId: activityId,
+        fromUserId: userId,
+        fromRole: 'owner',
+        toMembershipId: checkinId,
+        toUserId: otherUserId,
+        toRole: 'member',
+        active: true,
+        nickname: '不应重复存储的资料',
+        token: 'secret',
+      }),
+      {
+        fromMembershipId: activityId,
+        fromUserId: userId,
+        fromRole: 'owner',
+        toMembershipId: checkinId,
+        toUserId: otherUserId,
+        toRole: 'member',
+        active: true,
+      },
+    );
+  });
+
   it('序列化字符串 bigint、操作者快照、请求 ID 和稳定下一页游标', async () => {
     const service = new HistoryService(repositoryWith([record()], true));
     const page = await service.listHistory(userId, tripId, { limit: 1 });

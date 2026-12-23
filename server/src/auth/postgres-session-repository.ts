@@ -64,20 +64,30 @@ export class PostgresSessionRepository implements SessionRepository {
   constructor(private readonly pool: Pool) {}
 
   async createSession(userId: string, material: SessionTokenMaterial) {
-    const result = await this.pool.query<{ id: string; family_id: string }>(
-      `INSERT INTO sessions (
-         user_id, refresh_token_hash, expires_at, access_token_hash, access_expires_at
-       ) VALUES ($1, $2, $3, $4, $5)
-       RETURNING id, family_id`,
-      [
-        userId,
-        material.refreshTokenHash,
-        material.refreshExpiresAt,
-        material.accessTokenHash,
-        material.accessExpiresAt,
-      ],
-    );
-    return { id: result.rows[0].id, familyId: result.rows[0].family_id };
+    return inTransaction(this.pool, async (client) => {
+      const user = await client.query<{ status: UserStatus }>(
+        'SELECT status FROM users WHERE id = $1 FOR UPDATE',
+        [userId],
+      );
+      if (!user.rows[0]) throw new AuthError('UNAUTHORIZED', '用户不存在或登录已失效', 401);
+      if (user.rows[0].status !== 'active') {
+        throw new AuthError('ACCOUNT_CANCELLED', '账号已注销，不能继续登录', 403);
+      }
+      const result = await client.query<{ id: string; family_id: string }>(
+        `INSERT INTO sessions (
+           user_id, refresh_token_hash, expires_at, access_token_hash, access_expires_at
+         ) VALUES ($1, $2, $3, $4, $5)
+         RETURNING id, family_id`,
+        [
+          userId,
+          material.refreshTokenHash,
+          material.refreshExpiresAt,
+          material.accessTokenHash,
+          material.accessExpiresAt,
+        ],
+      );
+      return { id: result.rows[0].id, familyId: result.rows[0].family_id };
+    });
   }
 
   async rotateSession(
@@ -150,15 +160,15 @@ export class PostgresSessionRepository implements SessionRepository {
     if (!session) {
       return null;
     }
+    if (session.status !== 'active') {
+      throw new AuthError('ACCOUNT_CANCELLED', '账号已注销，不能继续访问', 403);
+    }
     if (
       session.revoked_at ||
       !session.access_expires_at ||
       date(session.access_expires_at).getTime() <= Date.now()
     ) {
       throw new AuthError('SESSION_EXPIRED', '登录状态已过期，请重新登录', 401);
-    }
-    if (session.status !== 'active') {
-      throw new AuthError('FORBIDDEN', '账号已注销，不能继续访问', 403);
     }
     return toContext(session);
   }

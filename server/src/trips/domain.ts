@@ -1,6 +1,6 @@
 export type DateString = string;
 export type TripDateStatus = 'upcoming' | 'ongoing' | 'completed';
-export type TripSection = 'active' | 'completed' | 'archived';
+export type TripSection = 'active' | 'completed' | 'archived' | 'trash';
 
 export interface TripInput {
   name: string;

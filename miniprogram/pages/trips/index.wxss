@@ -29,7 +29,8 @@
 
 .section-tab {
   flex: 1;
-  padding: 14rpx 8rpx;
+  min-width: 0;
+  padding: 14rpx 4rpx;
   border-radius: 14rpx;
   color: #66706f;
   font-size: 25rpx;

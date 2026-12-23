@@ -77,6 +77,19 @@ export class MemberService {
     return this.members.listMembers(userId, tripId);
   }
 
+  leaveTrip(userId: string, tripId: string, requestId: string): Promise<void> {
+    return this.members.leaveTrip(userId, tripId, requestId);
+  }
+
+  transferOwnership(
+    ownerId: string,
+    tripId: string,
+    membershipId: string,
+    requestId: string,
+  ): Promise<void> {
+    return this.members.transferOwnership(ownerId, tripId, membershipId, requestId);
+  }
+
   removeMember(
     ownerId: string,
     tripId: string,

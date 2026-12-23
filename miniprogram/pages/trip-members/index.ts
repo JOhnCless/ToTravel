@@ -15,6 +15,7 @@ Page({
     tripId: '',
     tripName: '',
     isOwner: false,
+    currentMembershipId: '',
     members: [] as MemberView[],
     pending: [] as PendingInvitation[],
     shareToken: '',
@@ -50,7 +51,8 @@ Page({
         apiClient.getMe(),
         apiClient.listMembers(this.data.tripId),
       ]);
-      const isOwner = trip.createdBy === user.id;
+      const currentMembership = members.find((member) => member.userId === user.id);
+      const isOwner = currentMembership?.role === 'owner';
       const pending = isOwner ? await apiClient.listPendingInvitations(this.data.tripId) : [];
       if (generation !== this.generation) return;
       const memberViews = members.map((member) => ({
@@ -58,7 +60,13 @@ Page({
         initial: member.nickname.trim().charAt(0) || '友',
         roleLabel: member.role === 'owner' ? '所有者' : '成员',
       }));
-      this.setData({ tripName: trip.name, isOwner, members: memberViews, pending });
+      this.setData({
+        tripName: trip.name,
+        isOwner,
+        currentMembershipId: currentMembership?.id || '',
+        members: memberViews,
+        pending,
+      });
     } catch (error) {
       if (generation !== this.generation) return;
       if (error instanceof ApiError && error.statusCode === 401) {
@@ -118,6 +126,65 @@ Page({
     this.setData({ busy: true, errorMessage: '' });
     try {
       await apiClient.revokeInvitation(invitationId);
+      await this.load();
+    } catch (error) {
+      this.setData({ errorMessage: errorMessage(error) });
+    } finally {
+      this.setData({ busy: false });
+    }
+  },
+
+  leave() {
+    if (this.data.busy || this.data.isOwner || !this.data.currentMembershipId) return;
+    wx.showModal({
+      title: '退出旅行',
+      content: '退出后将无法继续访问该旅行，你创建的行程、打卡和历史内容会保留。确定退出吗？',
+      confirmText: '退出',
+      success: (result) => {
+        if (result.confirm) void this.confirmLeave();
+      },
+    });
+  },
+
+  async confirmLeave() {
+    if (this.data.busy || this.data.isOwner || !this.data.currentMembershipId) return;
+    this.setData({ busy: true, errorMessage: '' });
+    try {
+      await apiClient.leaveTrip(this.data.tripId);
+      wx.showToast({ title: '已退出旅行', icon: 'success' });
+      wx.navigateBack();
+    } catch (error) {
+      this.setData({ errorMessage: errorMessage(error) });
+    } finally {
+      this.setData({ busy: false });
+    }
+  },
+
+  transfer(event: WechatMiniprogram.TouchEvent) {
+    if (!this.data.isOwner || this.data.busy) return;
+    const membershipId = String(event.currentTarget.dataset.id || '');
+    const nickname = String(event.currentTarget.dataset.nickname || '该成员');
+    if (
+      !this.data.members.some((member) => member.id === membershipId && member.role === 'member')
+    ) {
+      return;
+    }
+    wx.showModal({
+      title: '转让所有权',
+      content: `确定将旅行所有权转让给 ${nickname}？转让后你将成为普通成员，不能再管理邀请、移除成员或删除旅行。`,
+      confirmText: '转让',
+      success: (result) => {
+        if (result.confirm) void this.confirmTransfer(membershipId);
+      },
+    });
+  },
+
+  async confirmTransfer(membershipId: string) {
+    if (!this.data.isOwner || this.data.busy) return;
+    this.setData({ busy: true, errorMessage: '' });
+    try {
+      await apiClient.transferOwnership(this.data.tripId, membershipId);
+      wx.showToast({ title: '所有权已转让', icon: 'success' });
       await this.load();
     } catch (error) {
       this.setData({ errorMessage: errorMessage(error) });

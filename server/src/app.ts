@@ -1,5 +1,6 @@
 import Fastify, { type FastifyError, type FastifyInstance } from 'fastify';
 
+import { registerAccountRoutes, type AccountRoutesService } from './accounts/account-routes.js';
 import { AuthError } from './auth/errors.js';
 import {
   registerAuthRoutes,
@@ -24,9 +25,12 @@ import { TripValidationError } from './trips/domain.js';
 import { registerTripRoutes, type TripRoutesService } from './trips/trip-routes.js';
 import { TripError } from './trips/types.js';
 import { registerTimelineRoutes, type TimelineRoutesService } from './timeline/timeline-routes.js';
+import { registerTrashRoutes, type TrashRoutesService } from './trash/trash-routes.js';
+import { registerStatsRoutes, type StatsRoutesService } from './stats/stats-routes.js';
 
 export interface AppDependencies {
   authService?: AuthRoutesService;
+  accountService?: AccountRoutesService;
   authenticator?: Authenticator;
   tripService?: TripRoutesService;
   memberService?: MemberRoutesService;
@@ -37,6 +41,8 @@ export interface AppDependencies {
   mapService?: Pick<MapService, 'getTripMap'>;
   historyService?: HistoryRoutesService;
   timelineService?: TimelineRoutesService;
+  trashService?: TrashRoutesService;
+  statsService?: StatsRoutesService;
 }
 
 function errorBody(
@@ -161,6 +167,11 @@ export async function buildApp(
   if (dependencies.authService) {
     registerAuthRoutes(app, dependencies.authService);
   }
+  if (dependencies.accountService) {
+    const authenticator = dependencies.authenticator ?? dependencies.authService;
+    if (!authenticator) throw new Error('账号注销接口必须配置鉴权服务');
+    registerAccountRoutes(app, authenticator, dependencies.accountService);
+  }
   if (dependencies.tripService) {
     const authenticator = dependencies.authenticator ?? dependencies.authService;
     if (!authenticator) {
@@ -221,6 +232,20 @@ export async function buildApp(
       throw new Error('时间线接口必须配置鉴权服务');
     }
     registerTimelineRoutes(app, authenticator, dependencies.timelineService);
+  }
+  if (dependencies.trashService) {
+    const authenticator = dependencies.authenticator ?? dependencies.authService;
+    if (!authenticator) {
+      throw new Error('回收站接口必须配置鉴权服务');
+    }
+    registerTrashRoutes(app, authenticator, dependencies.trashService);
+  }
+  if (dependencies.statsService) {
+    const authenticator = dependencies.authenticator ?? dependencies.authService;
+    if (!authenticator) {
+      throw new Error('统计接口必须配置鉴权服务');
+    }
+    registerStatsRoutes(app, authenticator, dependencies.statsService);
   }
 
   return app;

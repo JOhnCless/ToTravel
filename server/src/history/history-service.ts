@@ -20,7 +20,17 @@ const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}
 
 const summaryFields = {
   trip: ['name', 'destinationName', 'startDate', 'endDate', 'archivedAt', 'deleted'],
-  membership: ['role', 'active', 'invitationId'],
+  membership: [
+    'role',
+    'active',
+    'invitationId',
+    'fromMembershipId',
+    'fromUserId',
+    'fromRole',
+    'toMembershipId',
+    'toUserId',
+    'toRole',
+  ],
   invitation: ['status'],
   trip_day: ['activityIds'],
   activity: [
@@ -53,7 +63,7 @@ const summaryFields = {
     'deleted',
   ],
   checkin_photo: ['status', 'sortOrder'],
-  account: [],
+  account: ['status'],
 } as const satisfies Record<HistoryObjectType, readonly string[]>;
 
 const stringArrayFields = new Set(['activityIds', 'companionMembershipIds', 'photoIds']);

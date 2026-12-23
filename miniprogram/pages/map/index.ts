@@ -1,18 +1,23 @@
 import { ApiError, apiClient, type TripMapMarker } from '../../services/api';
 import {
   toMapMarkerViews,
+  toMapPathNote,
   toMapPlaceView,
+  toMapPolylineViews,
   type MapMarkerView,
   type MapPlaceView,
+  type MapPolylineView,
 } from '../../services/map-view';
 
 Page({
   data: {
     tripId: '',
     tripName: '旅行地图',
-    latitude: 30.2741,
-    longitude: 120.1551,
+    latitude: null as number | null,
+    longitude: null as number | null,
     markers: [] as MapMarkerView[],
+    polyline: [] as MapPolylineView[],
+    pathNote: '暂无可连接的有坐标打卡点；活动、无坐标和未发布内容不参与连线。',
     markerData: [] as (TripMapMarker & { markerId: number })[],
     places: [] as MapPlaceView[],
     selectedPlace: null as MapPlaceView | null,
@@ -47,11 +52,13 @@ Page({
       this.setData({
         tripName: trip.name,
         markers: toMapMarkerViews(map.data),
+        polyline: toMapPolylineViews(map.polyline),
+        pathNote: toMapPathNote(map.polyline.points.length),
         markerData,
         places,
         selectedPlace: places[0] || null,
-        latitude: map.data[0]?.latitude || this.data.latitude,
-        longitude: map.data[0]?.longitude || this.data.longitude,
+        latitude: map.data[0]?.latitude ?? null,
+        longitude: map.data[0]?.longitude ?? null,
         errorMessage: '',
       });
     } catch (error) {
@@ -71,6 +78,14 @@ Page({
 
   retry() {
     void this.loadMap();
+  },
+
+  openTimeline() {
+    if (this.data.tripId) {
+      wx.navigateTo({
+        url: `/pages/timeline/index?tripId=${encodeURIComponent(this.data.tripId)}`,
+      });
+    }
   },
 
   selectMarker(event: WechatMiniprogram.CustomEvent<{ markerId: number }>) {

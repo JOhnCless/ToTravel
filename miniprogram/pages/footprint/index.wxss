@@ -1,9 +1,109 @@
+.filter-card {
+  padding: 26rpx;
+  border: 1rpx solid #e7e3dc;
+  border-radius: 22rpx;
+  background: #ffffff;
+}
+
+.filter-label {
+  margin-bottom: 12rpx;
+  color: #737b7a;
+  font-size: 24rpx;
+}
+
+.trip-picker {
+  overflow-wrap: anywhere;
+  color: #1f3936;
+  font-size: 30rpx;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.date-filters {
+  display: flex;
+  align-items: center;
+  gap: 14rpx;
+  margin-top: 22rpx;
+}
+
+.date-filters picker {
+  flex: 1;
+  min-width: 0;
+}
+
+.date-picker {
+  padding: 16rpx;
+  border-radius: 14rpx;
+  background: #f3f6f4;
+  color: #354b47;
+  font-size: 24rpx;
+  text-align: center;
+}
+
+.date-label {
+  margin-right: 10rpx;
+  color: #78827f;
+}
+
+.clear-filter {
+  margin: 0;
+  padding: 0 12rpx;
+  background: transparent;
+  color: #0f766e;
+  font-size: 24rpx;
+  line-height: 2.4;
+}
+
+.clear-filter::after {
+  border: 0;
+}
+
+.filter-note {
+  margin-top: 18rpx;
+  color: #7a817f;
+  font-size: 22rpx;
+  line-height: 1.6;
+}
+
+.footprint-state {
+  margin-top: 24rpx;
+  padding: 34rpx 24rpx;
+  color: #6f7976;
+  font-size: 26rpx;
+  line-height: 1.7;
+  text-align: center;
+}
+
+.footprint-error {
+  margin-top: 24rpx;
+  padding: 24rpx;
+  border-radius: 18rpx;
+  background: #fff1ed;
+  color: #a33a27;
+  font-size: 25rpx;
+  text-align: center;
+}
+
+.footprint-error button {
+  margin-top: 16rpx;
+  color: #ffffff;
+  background: #0f766e;
+  font-size: 25rpx;
+}
+
+.empty-state .empty-title {
+  margin-bottom: 8rpx;
+  color: #344a46;
+  font-weight: 600;
+}
+
 .footprint-hero {
   position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 310rpx;
+  height: 250rpx;
+  margin-top: 24rpx;
   overflow: hidden;
   border-radius: 28rpx;
   background: #dfeeea;
@@ -18,12 +118,12 @@
 
 .orbit-one {
   width: 470rpx;
-  height: 190rpx;
+  height: 170rpx;
 }
 
 .orbit-two {
   width: 320rpx;
-  height: 280rpx;
+  height: 230rpx;
 }
 
 .footprint-center {
@@ -34,29 +134,6 @@
   background: #0f766e;
   font-size: 28rpx;
   font-weight: 600;
-}
-
-.map-pin {
-  position: absolute;
-  width: 22rpx;
-  height: 22rpx;
-  border: 5rpx solid #ffffff;
-  border-radius: 50%;
-  background: #d97706;
-  box-shadow: 0 4rpx 10rpx rgba(15, 78, 71, 0.18);
-}
-
-.pin-one {
-  left: 150rpx;
-  top: 100rpx;
-}
-.pin-two {
-  right: 130rpx;
-  top: 80rpx;
-}
-.pin-three {
-  right: 180rpx;
-  bottom: 60rpx;
 }
 
 .stats-grid {
@@ -85,41 +162,18 @@
   font-size: 24rpx;
 }
 
-.city-row {
-  display: flex;
-  align-items: center;
-}
-
-.city-dot {
-  width: 18rpx;
-  height: 56rpx;
-  margin-right: 22rpx;
-  border-radius: 999rpx;
-}
-
-.hangzhou {
-  background: #0f766e;
-}
-.chongqing {
-  background: #d97706;
-}
-.city-info {
-  flex: 1;
-}
-.city-name {
-  font-size: 30rpx;
-  font-weight: 600;
-}
-.city-meta {
-  margin-top: 4rpx;
-  color: #737b7a;
+.inline-empty {
+  padding-top: 20rpx;
+  padding-bottom: 20rpx;
   font-size: 23rpx;
 }
-.city-count {
-  margin-left: 16rpx;
-  color: #66706f;
-  font-size: 24rpx;
+
+.detail-actions {
+  margin-top: 24rpx;
 }
-.map-button {
-  margin-top: 32rpx;
+
+.detail-actions button {
+  flex: 1;
+  margin: 0;
+  font-size: 26rpx;
 }

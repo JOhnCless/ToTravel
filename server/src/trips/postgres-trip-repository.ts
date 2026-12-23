@@ -1,5 +1,6 @@
 import type { Pool, PoolClient } from 'pg';
 
+import { lockActiveUser } from '../auth/postgres-user-locks.js';
 import { listTripDates, type TripInput } from './domain.js';
 import type {
   Activity,
@@ -97,7 +98,7 @@ function tripSummary(trip: TripRecord): Record<string, unknown> {
 async function auditTrip(
   client: PoolClient,
   actorId: string,
-  action: 'create' | 'update' | 'archive' | 'unarchive' | 'delete',
+  action: 'create' | 'update' | 'archive' | 'unarchive' | 'delete' | 'restore',
   trip: TripRecord,
   before: Record<string, unknown> | null,
   after: Record<string, unknown> | null,
@@ -127,6 +128,7 @@ export class PostgresTripRepository implements TripRepository {
 
   async createTrip(ownerId: string, input: TripInput, requestId?: string): Promise<TripRecord> {
     return inTransaction(this.pool, async (client) => {
+      await lockActiveUser(client, ownerId);
       const created = await client.query<TripRow>(
         `INSERT INTO trips (name, destination_name, start_date, end_date, created_by)
          VALUES ($1, $2, $3, $4, $5)
@@ -155,8 +157,12 @@ export class PostgresTripRepository implements TripRepository {
   async listTrips(userId: string, filter: TripListFilter): Promise<TripRecordPage> {
     const direction = filter.section === 'active' ? 'ASC' : 'DESC';
     const values: unknown[] = [userId];
+    let visibilityFilter = 't.deleted_at IS NULL';
     let sectionFilter = 't.archived_at IS NOT NULL';
-    if (filter.section !== 'archived') {
+    if (filter.section === 'trash') {
+      visibilityFilter = `t.deleted_at IS NOT NULL AND t.purge_after > now()`;
+      sectionFilter = `m.role = 'owner'`;
+    } else if (filter.section !== 'archived') {
       values.push(filter.currentDate);
       sectionFilter =
         filter.section === 'active'
@@ -181,7 +187,7 @@ export class PostgresTripRepository implements TripRepository {
               t.archived_at, t.created_by, t.version, t.created_at, t.updated_at
        FROM trips t
        JOIN memberships m ON m.trip_id = t.id
-       WHERE m.user_id = $1 AND m.active AND t.deleted_at IS NULL
+       WHERE m.user_id = $1 AND m.active AND ${visibilityFilter}
          AND ${sectionFilter}${cursorFilter}
        ORDER BY t.start_date ${direction}, t.id ${direction}
        LIMIT $${values.length}`,
@@ -451,19 +457,25 @@ export class PostgresTripRepository implements TripRepository {
     });
   }
 
-  async restoreTrip(userId: string, tripId: string): Promise<RestoreTripRecordResult> {
+  async restoreTrip(
+    userId: string,
+    tripId: string,
+    requestId?: string,
+  ): Promise<RestoreTripRecordResult> {
     return inTransaction(this.pool, async (client) => {
       const existing = await client.query<
         TripRow & {
           role: string;
           deleted_at: Date | string | null;
           purge_after: Date | string | null;
+          expired: boolean;
         }
       >(
         `SELECT t.id, t.name, t.destination_name,
                 t.start_date::text AS start_date, t.end_date::text AS end_date,
                 t.archived_at, t.created_by, t.version, t.created_at, t.updated_at,
-                t.deleted_at, t.purge_after, m.role
+                t.deleted_at, t.purge_after, m.role,
+                (t.purge_after IS NULL OR t.purge_after <= clock_timestamp()) AS expired
          FROM trips t
          JOIN memberships m ON m.trip_id = t.id
          WHERE m.user_id = $1 AND m.active AND t.id = $2
@@ -480,7 +492,7 @@ export class PostgresTripRepository implements TripRepository {
       if (!current.deleted_at) {
         return { status: 'updated', trip: toTripRecord(current) };
       }
-      if (current.purge_after && new Date(current.purge_after).getTime() <= Date.now()) {
+      if (current.expired) {
         return { status: 'not_found' };
       }
       await client.query(
@@ -488,7 +500,9 @@ export class PostgresTripRepository implements TripRepository {
          SET deleted_at = NULL, deleted_by = NULL, purge_after = NULL,
              deleted_with_trip_at = NULL, version = a.version + 1, updated_at = now()
          FROM trips t
-         WHERE t.id = $1 AND a.trip_id = t.id AND a.deleted_with_trip_at = t.deleted_at`,
+         WHERE t.id = $1 AND a.trip_id = t.id
+           AND a.deleted_at = t.deleted_at AND a.deleted_with_trip_at = t.deleted_at
+           AND a.purge_after > clock_timestamp()`,
         [tripId],
       );
       await client.query(
@@ -496,7 +510,9 @@ export class PostgresTripRepository implements TripRepository {
          SET deleted_at = NULL, deleted_by = NULL, purge_after = NULL,
              deleted_with_trip_at = NULL, version = c.version + 1, updated_at = now()
          FROM trips t
-         WHERE t.id = $1 AND c.trip_id = t.id AND c.deleted_with_trip_at = t.deleted_at`,
+         WHERE t.id = $1 AND c.trip_id = t.id
+           AND c.deleted_at = t.deleted_at AND c.deleted_with_trip_at = t.deleted_at
+           AND c.purge_after > clock_timestamp()`,
         [tripId],
       );
       await client.query(
@@ -506,20 +522,33 @@ export class PostgresTripRepository implements TripRepository {
          FROM checkins c, trips t
          WHERE t.id = $1 AND c.trip_id = t.id AND p.checkin_id = c.id
            AND c.deleted_at IS NULL AND c.deleted_with_trip_at IS NULL
-           AND p.deleted_with_checkin_at = t.deleted_at`,
+           AND p.deleted_at = t.deleted_at AND p.deleted_with_checkin_at = t.deleted_at
+           AND p.purge_after > clock_timestamp()`,
         [tripId],
       );
       const updated = await client.query<TripRow>(
         `UPDATE trips
          SET deleted_at = NULL, deleted_by = NULL, purge_after = NULL,
              version = version + 1, updated_at = now()
-         WHERE id = $1
+         WHERE id = $1 AND deleted_at IS NOT NULL AND purge_after > clock_timestamp()
          RETURNING id, name, destination_name, start_date::text AS start_date,
                    end_date::text AS end_date, archived_at, created_by, version,
                    created_at, updated_at`,
         [tripId],
       );
-      return { status: 'updated', trip: toTripRecord(updated.rows[0]) };
+      if (!updated.rows[0]) return { status: 'not_found' };
+      const updatedRecord = toTripRecord(updated.rows[0]);
+      const currentRecord = toTripRecord(current);
+      await auditTrip(
+        client,
+        userId,
+        'restore',
+        updatedRecord,
+        { ...tripSummary(currentRecord), deleted: true },
+        tripSummary(updatedRecord),
+        requestId,
+      );
+      return { status: 'updated', trip: updatedRecord };
     });
   }
 
